@@ -1,0 +1,20 @@
+# לינקייה (Linkiya)
+
+כל הקישורים, המתכונים והקופונים — במקום אחד. Hebrew iPhone app that replaces "saving links in WhatsApp groups".
+
+- **App:** Expo SDK 57 + expo-router (`src/app`), Hebrew RTL forced.
+- **Backend:** Supabase project `uhxzztcdoteqflpqoetf` (Frankfurt, free tier) — schema in `supabase/migrations`, link-preview function in `supabase/functions/unfurl`.
+- **Share from Instagram:** iOS share extension (patched `expo-share-intent`, see `patches/`) opens `linkiya://save?url=…`. No App Group, so it works with a free Apple ID.
+- **WhatsApp import:** WhatsApp → group → Export chat → Without media → Linkiya (opens the .zip as a document), or pick the file in-app.
+
+## Build & install (free)
+1. GitHub → Actions → "iOS build (unsigned .ipa)" → Run. Download `Linkiya.ipa` from the release.
+2. Install with [Sideloadly](https://sideloadly.io) or AltStore using a free Apple ID. Re-sign every 7 days (AltStore can auto-refresh over Wi-Fi).
+
+## Dev
+```bash
+npm install            # applies patches/ via postinstall
+npx expo start --web   # quick UI check (share extension is iOS-only)
+supabase db push       # migrations
+supabase functions deploy unfurl --use-api
+```

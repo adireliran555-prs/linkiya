@@ -1,0 +1,72 @@
+diff --git a/node_modules/expo-share-intent/plugin/build/ios/ShareExtensionViewController.swift b/node_modules/expo-share-intent/plugin/build/ios/ShareExtensionViewController.swift
+index f1f4b72..01d1e22 100644
+--- a/node_modules/expo-share-intent/plugin/build/ios/ShareExtensionViewController.swift
++++ b/node_modules/expo-share-intent/plugin/build/ios/ShareExtensionViewController.swift
+@@ -489,21 +489,21 @@ class ShareViewController: UIViewController {
+     }
+   }
+ 
++  // Linkiya patch: free Apple IDs cannot use App Groups, so the shared URL/text travel
++  // inside the deep link itself (linkiya://save?url=…&text=…) instead of UserDefaults.
+   private func redirectToHostApp(type: RedirectType) {
+-    let nonce = UUID().uuidString
+-    let url = URL(string: "\(shareProtocol)://dataUrl=\(sharedKey)?nonce=\(nonce)#\(type)")!
++    let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
++    func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
++    let webUrl = sharedWebUrl.first?.url ?? ""
++    let text = String(sharedText.joined(separator: "\n").prefix(1500))
++    let url = URL(string: "\(shareProtocol)://save?fromShare=1&url=\(enc(webUrl))&text=\(enc(text))")
++      ?? URL(string: "\(shareProtocol)://")!
+     var responder = self as UIResponder?
+ 
+     while responder != nil {
+       if let application = responder as? UIApplication {
+-        if application.canOpenURL(url) {
+-          application.open(url)
+-        } else {
+-          NSLog("redirectToHostApp canOpenURL KO: \(shareProtocol)")
+-          self.dismissWithError(
+-            message: "Application not found, invalid url scheme \(shareProtocol)")
+-          return
+-        }
++        application.open(url, options: [:], completionHandler: nil)
++        break
+       }
+       responder = responder!.next
+     }
+diff --git a/node_modules/expo-share-intent/plugin/build/ios/withIosAppEntitlements.js b/node_modules/expo-share-intent/plugin/build/ios/withIosAppEntitlements.js
+index 0633a61..150b8e5 100644
+--- a/node_modules/expo-share-intent/plugin/build/ios/withIosAppEntitlements.js
++++ b/node_modules/expo-share-intent/plugin/build/ios/withIosAppEntitlements.js
+@@ -5,12 +5,7 @@ const config_plugins_1 = require("@expo/config-plugins");
+ const constants_1 = require("./constants");
+ const withAppEntitlements = (config, parameters) => {
+     return (0, config_plugins_1.withEntitlementsPlist)(config, async (config) => {
+-        const appIdentifier = config.ios?.bundleIdentifier;
+-        const existing = config.modResults["com.apple.security.application-groups"];
+-        config.modResults["com.apple.security.application-groups"] = [
+-            (0, constants_1.getAppGroup)(appIdentifier, parameters),
+-            ...(Array.isArray(existing) ? existing : []),
+-        ];
++        // Linkiya patch: no App Group (unsupported on free Apple IDs).
+         return config;
+     });
+ };
+diff --git a/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js b/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
+index 9ceec1c..36afbf5 100644
+--- a/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
++++ b/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
+@@ -53,11 +53,8 @@ function getShareExtensionEntitlementsFilePath(platformProjectRoot, parameters)
+     return node_path_1.default.join(platformProjectRoot, (0, constants_1.getShareExtensionName)(parameters), constants_1.shareExtensionEntitlementsFileName);
+ }
+ function getShareExtensionEntitlements(appIdentifier, parameters) {
+-    return {
+-        "com.apple.security.application-groups": [
+-            (0, constants_1.getAppGroup)(appIdentifier, parameters),
+-        ],
+-    };
++    // Linkiya patch: no App Group (unsupported on free Apple IDs).
++    return {};
+ }
+ function getShareExtensionEntitlementsContent(appIdentifier, parameters) {
+     return plist_1.default.build(getShareExtensionEntitlements(appIdentifier, parameters));

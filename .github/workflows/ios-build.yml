@@ -1,0 +1,79 @@
+# Builds an UNSIGNED iPhone .ipa on GitHub's free macOS runners.
+# Sideloadly / AltStore sign it with a free Apple ID when installing (re-sign every 7 days).
+name: iOS build (unsigned .ipa)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate native project
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - uses: actions/cache@v4
+        with:
+          path: ios/Pods
+          key: pods-${{ hashFiles('package-lock.json', 'app.json', 'patches/**') }}
+
+      - name: Pods
+        run: cd ios && pod install
+
+      - name: Build (no signing)
+        run: |
+          set -o pipefail
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -n 200
+
+      - name: Package .ipa
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          echo "App: $APP"; ls "$APP/PlugIns" || true
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry Linkiya.ipa Payload
+          ls -lh Linkiya.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linkiya-ipa
+          path: Linkiya.ipa
+          retention-days: 30
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+          name: Linkiya ${{ github.ref_type == 'tag' && github.ref_name || format('build {0}', github.run_number) }}
+          files: Linkiya.ipa
+          prerelease: ${{ github.ref_type != 'tag' }}
