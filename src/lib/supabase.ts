@@ -31,6 +31,7 @@ export type Collection = {
   color: string;
   created_at: string;
   updated_at: string;
+  source_chat?: string | null;
 };
 
 export type Member = {

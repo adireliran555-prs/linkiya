@@ -1,12 +1,13 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CollectionTile, ItemCard, ItemRow, NewCollectionTile } from '@/components/cards';
 import { confirm, showMenu, useItemActions } from '@/components/item-actions';
 import { useToast } from '@/components/toast';
-import { Avatar, Chip, EmptyState, Icon, Press, SectionTitle, Skeleton, Txt } from '@/components/ui';
+import { Avatar, Button, Chip, EmptyState, Icon, Press, SectionTitle, Skeleton, Txt } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { countItems, t } from '@/lib/strings';
 import type { Collection } from '@/lib/supabase';
@@ -28,6 +29,15 @@ export default function Home() {
   const actions = useItemActions();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
+  const [bannerHidden, setBannerHidden] = useState(true);
+  useEffect(() => {
+    AsyncStorage.getItem('linkiya.migrateBanner').then((v) => setBannerHidden(v === 'hidden')).catch(() => setBannerHidden(false));
+  }, []);
+  const hideBanner = () => {
+    setBannerHidden(true);
+    AsyncStorage.setItem('linkiya.migrateBanner', 'hidden').catch(() => {});
+  };
+  const hasImported = store.collections.some((x) => x.source_chat);
   const tileW = (Math.min(width, 600) - space.lg * 2 - space.md) / 2;
 
   const counts = useMemo(() => {
@@ -115,11 +125,7 @@ export default function Home() {
                 return <Chip key={s.name} emoji={s.emoji} label={s.name} bg={cc.tint} onPress={() => createStarter(s)} />;
               })}
             </View>
-            <Press onPress={() => router.push('/import')} style={{ marginTop: space.lg, alignSelf: 'center', flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
-              <Txt v="callout" color={c.primary}>
-                💬 {t('home.empty.import')}
-              </Txt>
-            </Press>
+            <Button title={t('home.empty.import')} icon="bubble.left.and.bubble.right" onPress={() => router.push('/import')} style={{ marginTop: space.lg }} />
             <Press onPress={() => router.push('/how-share')} style={{ alignSelf: 'center' }}>
               <Txt v="callout" color={c.textSecondary}>
                 {t('home.empty.howShare')}
@@ -128,6 +134,28 @@ export default function Home() {
           </EmptyState>
         ) : (
           <>
+            {!bannerHidden && !hasImported ? (
+              <Press
+                onPress={() => router.push('/import')}
+                style={{ marginHorizontal: space.lg, marginTop: space.lg, padding: space.lg, borderRadius: radius.xl, backgroundColor: '#DCF8C6', flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                <Text style={{ fontSize: 34 }}>💬</Text>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Txt v="headline" color="#0B3D2E">
+                    {t('migrate.banner.title')}
+                  </Txt>
+                  <Txt v="footnote" color="#24584A">
+                    {t('migrate.banner.body')}
+                  </Txt>
+                  <Txt v="callout" color="#075E54" style={{ fontFamily: 'Rubik_600SemiBold', marginTop: 4 }}>
+                    {t('migrate.banner.cta')} ←
+                  </Txt>
+                </View>
+                <Pressable onPress={hideBanner} hitSlop={12} accessibilityLabel={t('action.close')} style={{ alignSelf: 'flex-start' }}>
+                  <Icon name="xmark" size={14} color="#24584A" />
+                </Pressable>
+              </Press>
+            ) : null}
+
             {pinned.length ? (
               <>
                 <SectionTitle title={t('home.pinned')} />

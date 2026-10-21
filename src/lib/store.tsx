@@ -25,8 +25,10 @@ type Store = Data & {
   myRole: (collectionId: string) => Member['role'] | null;
   profileName: (uid: string | null) => string;
   lastUsedCollection: string | null;
-  createCollection: (c: { name: string; emoji: string; color: string }) => Promise<Collection>;
-  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'emoji' | 'color'>>) => Promise<void>;
+  createCollection: (c: { name: string; emoji: string; color: string; source_chat?: string | null }) => Promise<Collection>;
+  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'emoji' | 'color' | 'source_chat'>>) => Promise<void>;
+  /** Collection previously imported from this WhatsApp group (by chat name). */
+  collectionForChat: (chatName: string) => Collection | undefined;
   deleteCollection: (id: string) => Promise<void>;
   leaveCollection: (id: string) => Promise<void>;
   removeMember: (collectionId: string, userId: string) => Promise<void>;
@@ -229,6 +231,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       lastUsedCollection,
       refresh: fetchAll,
       collectionById: (id) => data.collections.find((c) => c.id === id),
+      collectionForChat: (name) => {
+        const n = name.trim();
+        return n ? data.collections.find((c) => c.source_chat === n && data.members.some((m) => m.collection_id === c.id && m.user_id === uid && m.role !== 'viewer')) : undefined;
+      },
       itemsOf: (cid) => data.items.filter((i) => i.collection_id === cid),
       membersOf: (cid) =>
         data.members

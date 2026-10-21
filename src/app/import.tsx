@@ -2,10 +2,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CollectionChips } from '@/components/cards';
+import { MigrateGuide } from '@/components/migrate-guide';
 import { Button, Chip, haptic, Input, Label, ModalHeader, Txt } from '@/components/ui';
 import { platformOf, type ItemType } from '@/lib/links';
 import { useStore } from '@/lib/store';
@@ -28,6 +29,8 @@ export default function Import() {
   const [withText, setWithText] = useState(true);
   const [progress, setProgress] = useState(0);
   const [resultCol, setResultCol] = useState<string | null>(null);
+  const [resync, setResync] = useState(false); // this group was imported before
+  const [session, setSession] = useState<{ groups: number; links: number }>({ groups: 0, links: 0 });
 
   const analyze = async (uri: string, fileName: string) => {
     setStep('analyzing');
@@ -46,6 +49,10 @@ export default function Import() {
       setName(n);
       const s = suggestStyle(n);
       setStyle(s ?? { emoji: '💬', color: paletteKeys[store.collections.length % paletteKeys.length] });
+      const prev = parsed.name ? store.collectionForChat(parsed.name) : undefined;
+      setResync(!!prev);
+      setTarget(prev?.id ?? null);
+      setSkipDup(true);
       setStep('preview');
     } catch {
       setStep('error');
@@ -69,24 +76,29 @@ export default function Import() {
   }, [target, store]);
 
   const toImport = useMemo(() => (chat ? chat.links.filter((l) => !(skipDup && existingUrls.has(l.url))) : []), [chat, skipDup, existingUrls]);
+  const existingCodes = useMemo(() => new Set(target ? store.itemsOf(target).map((i) => i.coupon_code).filter(Boolean) : []), [target, store]);
+  const couponsToImport = useMemo(() => (chat ? chat.coupons.filter((cp) => !(skipDup && existingCodes.has(cp.code))) : []), [chat, skipDup, existingCodes]);
   const breakdown = useMemo(() => {
     const m = new Map<ItemType, number>();
     for (const l of toImport) m.set(platformOf(l.url), (m.get(platformOf(l.url)) ?? 0) + 1);
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [toImport]);
-  const total = toImport.length + (chat?.coupons.length ?? 0);
+  const total = toImport.length + couponsToImport.length;
 
   const run = async () => {
     if (!chat) return;
     setStep('importing');
     try {
-      const colId = target ?? (await store.createCollection({ name: name.trim() || 'וואטסאפ', emoji: style.emoji, color: style.color })).id;
+      const colId = target ?? (await store.createCollection({ name: name.trim() || 'וואטסאפ', emoji: style.emoji, color: style.color, source_chat: chat.name || null })).id;
+      // Link this group to the collection so the next export only adds what's new.
+      if (target && chat.name && store.collectionById(target)?.source_chat !== chat.name) store.updateCollection(target, { source_chat: chat.name }).catch(() => {});
       setResultCol(colId);
       const rows = [
         ...toImport.map((l) => ({ collection_id: colId, url: l.url, note: withText && l.note ? l.note : null, source: 'whatsapp' as const, shared_at: l.date })),
-        ...chat.coupons.map((cp) => ({ collection_id: colId, kind: 'coupon' as const, coupon_code: cp.code, note: cp.note, source: 'whatsapp' as const, shared_at: cp.date })),
+        ...couponsToImport.map((cp) => ({ collection_id: colId, kind: 'coupon' as const, coupon_code: cp.code, note: cp.note, source: 'whatsapp' as const, shared_at: cp.date })),
       ];
-      await store.addItems(rows, setProgress);
+      if (rows.length) await store.addItems(rows, setProgress);
+      setSession((s) => ({ groups: s.groups + 1, links: s.links + rows.length }));
       haptic.success();
       setStep('done');
     } catch {
@@ -95,6 +107,13 @@ export default function Import() {
   };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const nextGroup = () => {
+    setChat(null);
+    setTarget(null);
+    setResync(false);
+    setProgress(0);
+    setStep('intro');
+  };
   const cc = collectionColors(style.color, isDark);
 
   return (
@@ -102,22 +121,23 @@ export default function Import() {
       <ModalHeader title={t('import.title')} onClose={step === 'importing' ? undefined : close} />
       {step === 'intro' ? (
         <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg }}>
-          {(['import.step1', 'import.step2', 'import.step3'] as StringKey[]).map((k, i) => (
-            <View key={k} style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
-              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Txt v="headline" color={c.primary}>
-                  {i + 1}
-                </Txt>
-              </View>
-              <Txt v="body" style={{ flex: 1, paddingTop: 4 }}>
-                {t(k)}
+          {session.groups ? (
+            <View style={{ padding: space.md, borderRadius: radius.md, backgroundColor: c.successSoft }}>
+              <Txt v="callout" color={c.success} center>
+                {t('migrate.sessionSoFar', { groups: session.groups, links: session.links })}
               </Txt>
             </View>
-          ))}
-          <Txt v="footnote" color={c.textSecondary} style={{ marginTop: space.lg }}>
-            {t('import.orPick')}
+          ) : (
+            <Txt v="body" color={c.textSecondary} center>
+              {t('migrate.subtitle')}
+            </Txt>
+          )}
+          <MigrateGuide />
+          <Button title={t('migrate.openWhatsapp')} icon="bubble.left.and.bubble.right" onPress={() => Linking.openURL('whatsapp://').catch(() => {})} />
+          <Txt v="footnote" color={c.textSecondary} center>
+            {t('migrate.resyncTip')}
           </Txt>
-          <Button title={t('import.pickFile')} icon="doc.on.doc" kind="secondary" onPress={pick} />
+          <Button title={t('import.pickFile')} icon="doc.on.doc" kind="ghost" small onPress={pick} />
         </ScrollView>
       ) : null}
 
@@ -145,12 +165,30 @@ export default function Import() {
         ) : (
           <>
             <ScrollView contentContainerStyle={{ padding: space.lg }} keyboardShouldPersistTaps="handled">
+              {resync && target ? (
+                <View style={{ padding: space.md, borderRadius: radius.md, backgroundColor: c.primarySoft, marginBottom: space.lg }}>
+                  <Txt v="callout" color={c.primary} center>
+                    🔄 {t('migrate.resyncFound', { name: store.collectionById(target)?.name ?? '' })}
+                  </Txt>
+                </View>
+              ) : null}
               <Txt v="display" center>
-                {toImport.length === 1 ? t('import.found_one') : t('import.found_other', { n: toImport.length })}
+                {resync && target
+                  ? total === 0
+                    ? t('migrate.nothingNew')
+                    : t('migrate.newLinks', { n: toImport.length })
+                  : toImport.length === 1
+                    ? t('import.found_one')
+                    : t('import.found_other', { n: toImport.length })}
               </Txt>
-              {chat.coupons.length ? (
+              {resync && target && chat.links.length - toImport.length > 0 ? (
                 <Txt v="body" color={c.textSecondary} center>
-                  {t('import.coupons', { n: chat.coupons.length })}
+                  {t('migrate.alreadyHave', { n: chat.links.length - toImport.length })}
+                </Txt>
+              ) : null}
+              {couponsToImport.length ? (
+                <Txt v="body" color={c.textSecondary} center>
+                  {t('import.coupons', { n: couponsToImport.length })}
                 </Txt>
               ) : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', marginTop: space.lg }}>
@@ -205,7 +243,11 @@ export default function Import() {
               </View>
             </ScrollView>
             <View style={{ padding: space.lg }}>
-              <Button title={t('import.cta', { n: total })} onPress={run} disabled={!total || (!target && !name.trim())} />
+              {total === 0 && resync ? (
+                <Button kind="secondary" title={t('migrate.nextGroup')} onPress={nextGroup} />
+              ) : (
+                <Button title={t('import.cta', { n: total })} onPress={run} disabled={!total || (!target && !name.trim())} />
+              )}
             </View>
           </>
         )
@@ -236,6 +278,7 @@ export default function Import() {
             {t('import.background')}
           </Txt>
           <Button title={t('import.done.cta')} onPress={() => resultCol && router.replace({ pathname: '/collection/[id]', params: { id: resultCol } })} style={{ alignSelf: 'stretch', marginTop: space.lg }} />
+          <Button kind="secondary" icon="plus" title={t('migrate.nextGroup')} onPress={nextGroup} style={{ alignSelf: 'stretch' }} />
         </View>
       ) : null}
 
