@@ -1,16 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useToast } from '@/components/toast';
-import { Button, haptic, Icon, Input, Label, ModalHeader } from '@/components/ui';
+import { SheetKAV, Button, haptic, Icon, Input, Label, ModalHeader } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { t } from '@/lib/strings';
 import { collectionColors, emojiChoices, palette, paletteKeys, radius, space, suggestStyle, useTheme, type PaletteKey } from '@/lib/theme';
 
 export default function CollectionEdit() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, stay } = useLocalSearchParams<{ id?: string; stay?: string }>();
   const { c, isDark } = useTheme();
   const store = useStore();
   const toast = useToast();
@@ -42,7 +42,8 @@ export default function CollectionEdit() {
         const col = await store.createCollection({ name: name.trim(), emoji, color });
         haptic.success();
         toast(t('toast.collectionCreated', { name: col.name }));
-        router.replace({ pathname: '/collection/[id]', params: { id: col.id } });
+        if (stay) router.back();
+        else router.replace({ pathname: '/collection/[id]', params: { id: col.id } });
       }
     } catch {
       toast(t('error.generic.title'), { tone: 'error' });
@@ -56,7 +57,7 @@ export default function CollectionEdit() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ModalHeader title={existing ? t('collection.edit.title') : t('collection.new.title')} onClose={() => router.back()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SheetKAV>
         <ScrollView contentContainerStyle={{ padding: space.lg }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', marginBottom: space.lg }}>
             <View style={{ width: 96, height: 96, borderRadius: radius.xl, backgroundColor: cc.tint, alignItems: 'center', justifyContent: 'center' }}>
@@ -124,7 +125,7 @@ export default function CollectionEdit() {
         <View style={{ padding: space.lg, paddingTop: space.sm }}>
           <Button title={existing ? t('action.saveChanges') : t('collection.create')} onPress={save} loading={saving} disabled={!name.trim()} />
         </View>
-      </KeyboardAvoidingView>
+      </SheetKAV>
     </SafeAreaView>
   );
 }

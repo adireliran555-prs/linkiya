@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Animated,
   I18nManager,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   Text,
@@ -67,12 +68,15 @@ export function Icon({ name, size = 22, color, weight }: { name: string; size?: 
   );
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 /** Pressable with spring scale feedback. */
 export function Press({ children, style, scale = 0.97, onPressIn, onPressOut, ...rest }: PressableProps & { scale?: number; style?: StyleProp<ViewStyle> }) {
   const [v] = useState(() => new Animated.Value(1));
   return (
-    <Pressable
+    <AnimatedPressable
       {...rest}
+      style={[style, { transform: [{ scale: v }] }]}
       onPressIn={(e) => {
         Animated.spring(v, { toValue: scale, useNativeDriver: true, speed: 50, bounciness: 0 }).start();
         onPressIn?.(e);
@@ -81,8 +85,17 @@ export function Press({ children, style, scale = 0.97, onPressIn, onPressOut, ..
         Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 6 }).start();
         onPressOut?.(e);
       }}>
-      <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children as ReactNode}</Animated.View>
-    </Pressable>
+      {children as ReactNode}
+    </AnimatedPressable>
+  );
+}
+
+/** KeyboardAvoidingView for modal sheets: iOS page sheets sit ~this far below the screen top. */
+export function SheetKAV({ children }: { children: ReactNode }) {
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
+      {children}
+    </KeyboardAvoidingView>
   );
 }
 
@@ -205,10 +218,11 @@ export function Chip({
         borderWidth: selected || dashed ? 2 : 0,
         borderStyle: dashed ? 'dashed' : 'solid',
         borderColor: dashed ? c.border : borderColor ?? c.primary,
+        maxWidth: '100%',
       }}>
       {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /> : null}
       {emoji ? <Text style={{ fontSize: 17 }}>{emoji}</Text> : null}
-      <Txt v="callout" color={selected && !bg ? c.primary : c.textPrimary} numberOfLines={1}>
+      <Txt v="callout" color={selected && !bg ? c.primary : c.textPrimary} numberOfLines={1} style={{ flexShrink: 1 }}>
         {label}
       </Txt>
       {selected && bg ? <Icon name="checkmark" size={14} color={borderColor ?? c.primary} weight="bold" /> : null}

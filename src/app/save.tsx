@@ -1,12 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CollectionChips, PreviewCard } from '@/components/cards';
 import { useToast } from '@/components/toast';
-import { Button, haptic, Input, Label, ModalHeader, Txt } from '@/components/ui';
+import { SheetKAV, Button, haptic, Input, Label, ModalHeader, Txt } from '@/components/ui';
 import { cleanUrl, coerceUrl, detectCoupon, extractUrls } from '@/lib/links';
 import { useStore } from '@/lib/store';
 import { t } from '@/lib/strings';
@@ -14,6 +14,12 @@ import { previewLink, type LinkMeta } from '@/lib/unfurl';
 import { emojiChoices, space, suggestStyle, useTheme, paletteKeys } from '@/lib/theme';
 
 export default function Save() {
+  const p = useLocalSearchParams<{ url?: string; text?: string }>();
+  // A second share while this screen is open reuses the route with new params — remount.
+  return <SaveForm key={`${p.url ?? ''}|${p.text ?? ''}`} />;
+}
+
+function SaveForm() {
   const params = useLocalSearchParams<{ url?: string; text?: string; title?: string; collection?: string; fromShare?: string }>();
   const { c } = useTheme();
   const store = useStore();
@@ -28,9 +34,12 @@ export default function Save() {
   const [failed, setFailed] = useState(false);
 
   const writable = useMemo(() => store.collections.filter((x) => store.myRole(x.id) !== 'viewer'), [store]);
-  const initialCol = params.collection ?? (store.lastUsedCollection && writable.some((x) => x.id === store.lastUsedCollection) ? store.lastUsedCollection : writable[0]?.id ?? null);
-  const [colId, setColId] = useState<string | null>(initialCol);
-  const [newName, setNewName] = useState<string | null>(writable.length ? null : '');
+  // Derived every render: on a cold start from the share sheet, collections may still be loading.
+  const defaultCol = params.collection ?? (store.lastUsedCollection && writable.some((x) => x.id === store.lastUsedCollection) ? store.lastUsedCollection : writable[0]?.id ?? null);
+  const [picked, setColId] = useState<string | null>(null);
+  const colId = picked ?? defaultCol;
+  const [typedName, setNewName] = useState<string | null>(null);
+  const newName = typedName ?? (store.loaded && writable.length === 0 ? '' : null);
   const [note, setNote] = useState(() => {
     // Keep the shared text (e.g. a WhatsApp message) as a note when it is more than just the URL.
     const rest = initialUrl ? sharedText.split(initialUrl).join(' ').trim() : '';
@@ -110,7 +119,7 @@ export default function Save() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ModalHeader title={t('save.title')} onClose={close} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SheetKAV>
         <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
           {initialUrl && url ? null : (
             <>
@@ -192,7 +201,7 @@ export default function Save() {
         <View style={{ padding: space.lg, paddingTop: space.sm }}>
           <Button title={ctaLabel} onPress={save} loading={saving} disabled={!url || (newName !== null ? !newName.trim() : !colId)} />
         </View>
-      </KeyboardAvoidingView>
+      </SheetKAV>
     </SafeAreaView>
   );
 }

@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CollectionChips } from '@/components/cards';
 import { useToast } from '@/components/toast';
-import { Button, haptic, Input, Label, ModalHeader } from '@/components/ui';
+import { SheetKAV, Button, haptic, Input, Label, ModalHeader } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { t } from '@/lib/strings';
 import { space, useTheme } from '@/lib/theme';
@@ -16,7 +16,9 @@ export default function NewNote() {
   const store = useStore();
   const toast = useToast();
   const writable = useMemo(() => store.collections.filter((x) => store.myRole(x.id) !== 'viewer'), [store]);
-  const [colId, setColId] = useState<string | null>(params.collection ?? store.lastUsedCollection ?? writable[0]?.id ?? null);
+  const [picked, setColId] = useState<string | null>(null);
+  const lastUsed = writable.find((x) => x.id === store.lastUsedCollection)?.id;
+  const colId = picked ?? params.collection ?? lastUsed ?? writable[0]?.id ?? null;
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -39,16 +41,16 @@ export default function NewNote() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ModalHeader title={t('note.title')} onClose={() => router.back()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SheetKAV>
         <ScrollView contentContainerStyle={{ padding: space.lg }} keyboardShouldPersistTaps="handled">
           <Input value={text} onChangeText={setText} placeholder={t('note.placeholder')} multiline autoFocus style={{ minHeight: 180, textAlignVertical: 'top' }} />
           <Label>{t('save.chooseCollection')}</Label>
-          <CollectionChips collections={writable} selected={colId} onSelect={setColId} onNew={() => router.push('/collection-edit')} />
+          <CollectionChips collections={writable} selected={colId} onSelect={setColId} onNew={() => router.push({ pathname: '/collection-edit', params: { stay: '1' } })} />
         </ScrollView>
         <View style={{ padding: space.lg, paddingTop: space.sm }}>
           <Button title={t('action.save')} onPress={save} loading={saving} disabled={!text.trim() || !colId} />
         </View>
-      </KeyboardAvoidingView>
+      </SheetKAV>
     </SafeAreaView>
   );
 }

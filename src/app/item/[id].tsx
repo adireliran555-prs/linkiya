@@ -2,13 +2,13 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CodePill, ExpiryBadge, ItemThumb } from '@/components/cards';
 import { confirm, shareItem, useItemActions } from '@/components/item-actions';
 import { useToast } from '@/components/toast';
-import { Button, Icon, Input, Label, ModalHeader, Press, Txt, ltrText } from '@/components/ui';
+import { SheetKAV, Button, Icon, Input, Label, ModalHeader, Press, Txt, ltrText } from '@/components/ui';
 import { dirOf, itemTitle, itemType, relativeDate, todayIso } from '@/lib/format';
 import { faviconUrl } from '@/lib/links';
 import { useStore } from '@/lib/store';
@@ -44,16 +44,26 @@ export default function ItemScreen() {
   const [draft, setDraft] = useState<Partial<Item>>({});
   const [showDate, setShowDate] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const unsaved = useRef<Partial<Item>>({});
+  const flushRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    flushRef.current = () => {
+      clearTimeout(saveTimer.current);
+      const patch = unsaved.current;
+      unsaved.current = {};
+      if (item && Object.keys(patch).length) store.updateItem(item.id, patch).catch(() => toast(t('error.generic.title'), { tone: 'error' }));
+    };
+  });
 
-  // Auto-save edits (debounced).
+  // Auto-save edits (debounced); all fields edited in the window are saved together.
   const edit = (patch: Partial<Item>) => {
     setDraft((d) => ({ ...d, ...patch }));
+    unsaved.current = { ...unsaved.current, ...patch };
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      if (item) store.updateItem(item.id, patch).catch(() => toast(t('error.generic.title'), { tone: 'error' }));
-    }, 600);
+    saveTimer.current = setTimeout(() => flushRef.current(), 600);
   };
-  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  // Save whatever is pending when the sheet closes.
+  useEffect(() => () => flushRef.current(), []);
 
   if (!item) {
     return (
@@ -79,7 +89,7 @@ export default function ItemScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ModalHeader onClose={() => router.back()} title={ty === 'coupon' ? t('type.coupon') : ty === 'note' ? t('type.note') : t(`type.${ty}` as StringKey)} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SheetKAV>
         <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
           {item.kind === 'link' ? (
             <>
@@ -198,7 +208,7 @@ export default function ItemScreen() {
 
           {canEdit ? <Button kind="danger" icon="trash" title={t('item.delete')} onPress={del} style={{ marginTop: space.xl }} /> : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </SheetKAV>
     </SafeAreaView>
   );
 }

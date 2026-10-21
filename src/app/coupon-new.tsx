@@ -1,12 +1,12 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CollectionChips } from '@/components/cards';
 import { useToast } from '@/components/toast';
-import { Button, haptic, Input, Label, ModalHeader } from '@/components/ui';
+import { SheetKAV, Button, haptic, Input, Label, ModalHeader } from '@/components/ui';
 import { todayIso } from '@/lib/format';
 import { coerceUrl } from '@/lib/links';
 import { useStore } from '@/lib/store';
@@ -20,7 +20,9 @@ export default function NewCoupon() {
   const toast = useToast();
   const writable = useMemo(() => store.collections.filter((x) => store.myRole(x.id) !== 'viewer'), [store]);
   const couponsCol = writable.find((x) => /קופונ|הנחות/.test(x.name));
-  const [colId, setColId] = useState<string | null>(params.collection ?? couponsCol?.id ?? store.lastUsedCollection ?? writable[0]?.id ?? null);
+  const [picked, setColId] = useState<string | null>(null);
+  const lastUsed = writable.find((x) => x.id === store.lastUsedCollection)?.id;
+  const colId = picked ?? params.collection ?? couponsCol?.id ?? lastUsed ?? writable[0]?.id ?? null;
   const [store_, setStore] = useState('');
   const [code, setCode] = useState(params.code ?? '');
   const [discount, setDiscount] = useState('');
@@ -62,7 +64,7 @@ export default function NewCoupon() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ModalHeader title={t('add.coupon')} onClose={() => router.back()} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SheetKAV>
         <ScrollView contentContainerStyle={{ padding: space.lg }} keyboardShouldPersistTaps="handled">
           <Label>{t('coupon.store')}</Label>
           <Input value={store_} onChangeText={setStore} placeholder={t('coupon.store.placeholder')} autoFocus />
@@ -108,7 +110,7 @@ export default function NewCoupon() {
         <View style={{ padding: space.lg, paddingTop: space.sm }}>
           <Button title={t('action.save')} onPress={save} loading={saving} disabled={!store_.trim() || !code.trim()} />
         </View>
-      </KeyboardAvoidingView>
+      </SheetKAV>
     </SafeAreaView>
   );
 }

@@ -21,11 +21,15 @@ export default function Invite() {
   const [code, setCode] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     setCode(null);
     store
       .createInvite(id, role)
-      .then(setCode)
-      .catch(() => toast(t('error.generic.title'), { tone: 'error' }));
+      .then((c) => !cancelled && setCode(c))
+      .catch(() => !cancelled && toast(t('error.generic.title'), { tone: 'error' }));
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, role]);
 

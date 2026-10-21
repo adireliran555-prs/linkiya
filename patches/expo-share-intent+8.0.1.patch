@@ -53,7 +53,7 @@ index 0633a61..150b8e5 100644
      });
  };
 diff --git a/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js b/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
-index 9ceec1c..36afbf5 100644
+index 9ceec1c..3b644dd 100644
 --- a/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
 +++ b/node_modules/expo-share-intent/plugin/build/ios/writeIosShareExtensionFiles.js
 @@ -53,11 +53,8 @@ function getShareExtensionEntitlementsFilePath(platformProjectRoot, parameters)
@@ -70,3 +70,13 @@ index 9ceec1c..36afbf5 100644
  }
  function getShareExtensionEntitlementsContent(appIdentifier, parameters) {
      return plist_1.default.build(getShareExtensionEntitlements(appIdentifier, parameters));
+@@ -69,7 +66,8 @@ function getShareExtensionInfoFilePath(platformProjectRoot, parameters) {
+ function getShareExtensionInfoContent(appName, appIdentifier, parameters) {
+     return plist_1.default.build({
+         CFBundleName: "$(PRODUCT_NAME)",
+-        CFBundleDisplayName: parameters.iosShareExtensionName || `${appName} - Share Extension`,
++        // Linkiya patch: show the (Hebrew) app name in the share sheet; the target name must stay ASCII.
++        CFBundleDisplayName: appName,
+         CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)",
+         CFBundleDevelopmentRegion: "$(DEVELOPMENT_LANGUAGE)",
+         CFBundleExecutable: "$(EXECUTABLE_NAME)",

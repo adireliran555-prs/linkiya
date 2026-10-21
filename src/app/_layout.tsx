@@ -3,13 +3,14 @@ import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from '@/components/toast';
 import { extractUrls } from '@/lib/links';
+import { takePendingHref } from '@/lib/pending';
 import { StoreProvider, useStore } from '@/lib/store';
 import { fonts, useTheme } from '@/lib/theme';
 
@@ -47,6 +48,21 @@ function Navigator() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
+
+  // Replay a share/invite that arrived before login. If already logged in at launch,
+  // the router opened it itself, so just drop it.
+  const wasLoggedIn = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const now = !!session;
+    if (wasLoggedIn.current === null) {
+      if (now) takePendingHref();
+    } else if (!wasLoggedIn.current && now) {
+      const href = takePendingHref();
+      if (href) setTimeout(() => router.push(href as never), 400);
+    }
+    wasLoggedIn.current = now;
+  }, [ready, session]);
 
   if (!ready) return null;
 

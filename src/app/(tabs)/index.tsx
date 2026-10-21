@@ -62,7 +62,9 @@ export default function Home() {
         : {
             label: t('collection.leave'),
             destructive: true,
-            run: () => confirm(t('collection.leave.confirm.title', { name: col.name }), t('collection.leave.confirm.body'), t('collection.leave'), () => store.leaveCollection(col.id)),
+            run: () => confirm(t('collection.leave.confirm.title', { name: col.name }), t('collection.leave.confirm.body'), t('collection.leave'), () =>
+              store.leaveCollection(col.id).catch(() => toast(t('error.generic.title'), { tone: 'error' })),
+            ),
           },
     ]);
   };
@@ -82,7 +84,9 @@ export default function Home() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />}>
         <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, marginTop: space.sm }}>
-          <Txt v="title1">{name ? t('home.title', { name }) : t('home.titleNoName')}</Txt>
+          <Txt v="title1" numberOfLines={1} style={{ flex: 1, marginEnd: space.md }}>
+            {name ? t('home.title', { name }) : t('home.titleNoName')}
+          </Txt>
           <Press onPress={() => router.push('/profile')} accessibilityLabel={t('profile.title')}>
             <Avatar name={name || store.me?.email || '?'} />
           </Press>

@@ -215,6 +215,10 @@ const s = {
   'import.done.body': '{n} קישורים מחכים לך ב"{name}"',
   'import.done.cta': 'לאוסף',
   'import.error': 'לא הצלחנו לקרוא את הקובץ',
+  'import.tooBig.title': 'הקובץ גדול מדי',
+  'import.tooBig.body': 'כנראה יוצא עם מדיה. כדאי לייצא שוב ולבחור "ללא מדיה"',
+  'notFound.title': 'הדף לא נמצא',
+  'notFound.cta': 'חזרה לבית',
 
   'profile.title': 'הפרופיל שלי',
   'profile.name.placeholder': 'איך לקרוא לך?',

@@ -63,6 +63,7 @@ export default function CollectionScreen() {
       </View>
       {members.length > 1 || canEdit ? (
         <Pressable
+          disabled={!canEdit}
           onPress={() => router.push({ pathname: '/invite/[id]', params: { id } })}
           style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.md, gap: space.sm }}>
           <View style={{ flexDirection: 'row' }}>

@@ -64,10 +64,12 @@ export function normalize(s: string) {
     .trim();
 }
 
-/** Text direction of the first strong character — for mixed Hebrew/English titles. */
+/** Text direction for mixed Hebrew/English titles: RTL if a meaningful share of letters is Hebrew. */
 export function dirOf(s?: string | null): 'rtl' | 'ltr' {
-  const m = (s ?? '').match(/[A-Za-z֐-׿؀-ۿ]/);
-  return m && /[A-Za-z]/.test(m[0]) ? 'ltr' : 'rtl';
+  const str = s ?? '';
+  const he = (str.match(/[\u0590-\u05FF\u0600-\u06FF]/g) ?? []).length;
+  const lat = (str.match(/[A-Za-z]/g) ?? []).length;
+  return lat > 0 && he < lat * 0.4 ? 'ltr' : 'rtl';
 }
 
 export function todayIso() {

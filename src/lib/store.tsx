@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 import { cleanUrl, domainOf } from './links';
 import { supabase, type Collection, type Item, type Member, type Profile } from './supabase';
@@ -83,7 +84,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Page through items (PostgREST caps rows per request).
     const items: Item[] = [];
     for (let from = 0; ; from += 1000) {
-      const { data: page, error } = await supabase.from('items').select('*').order('created_at', { ascending: false }).range(from, from + 999);
+      const { data: page, error } = await supabase.from('items').select('*').order('created_at', { ascending: false }).order('id').range(from, from + 999);
       if (error || !page) break;
       items.push(...(page as Item[]));
       if (page.length < 1000) break;
@@ -128,6 +129,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const h = setTimeout(() => AsyncStorage.setItem(cacheKey(uid), JSON.stringify(data)).catch(() => {}), 800);
     return () => clearTimeout(h);
   }, [data, uid, loaded]);
+
+  // Realtime doesn't replay changes missed while backgrounded — refetch on foreground.
+  useEffect(() => {
+    if (!uid) return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') fetchAll().catch(() => {});
+    });
+    return () => sub.remove();
+  }, [uid, fetchAll]);
 
   // Realtime: items incrementally, structure changes → refetch.
   useEffect(() => {

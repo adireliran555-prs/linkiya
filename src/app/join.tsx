@@ -12,6 +12,11 @@ import { collectionColors, radius, space, useTheme } from '@/lib/theme';
 type Preview = Awaited<ReturnType<ReturnType<typeof useStore>['previewInvite']>>;
 
 export default function Join() {
+  const p = useLocalSearchParams<{ code?: string }>();
+  return <JoinForm key={p.code ?? ''} />;
+}
+
+function JoinForm() {
   const params = useLocalSearchParams<{ code?: string }>();
   const { c, isDark } = useTheme();
   const store = useStore();
@@ -63,7 +68,7 @@ export default function Join() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <ModalHeader title={t('join.title')} onClose={() => router.back()} />
+      <ModalHeader title={t('join.title')} onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <View style={{ padding: space.xl, gap: space.lg }}>
         {!preview ? (
           <>

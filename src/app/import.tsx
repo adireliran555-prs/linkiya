@@ -13,7 +13,7 @@ import { t, type StringKey } from '@/lib/strings';
 import { collectionColors, emojiChoices, paletteKeys, platformColors, radius, space, suggestStyle, useTheme, type PaletteKey } from '@/lib/theme';
 import { parseExport, type ParsedChat } from '@/lib/whatsapp';
 
-type Step = 'intro' | 'analyzing' | 'preview' | 'importing' | 'done' | 'error';
+type Step = 'intro' | 'analyzing' | 'preview' | 'importing' | 'done' | 'error' | 'tooBig';
 
 export default function Import() {
   const params = useLocalSearchParams<{ file?: string; name?: string }>();
@@ -33,6 +33,12 @@ export default function Import() {
     setStep('analyzing');
     try {
       const isZip = /\.zip$/i.test(fileName) || /\.zip$/i.test(uri);
+      // Exports "with media" can be huge; only the text is needed.
+      const info = await FileSystem.getInfoAsync(uri);
+      if (info.exists && info.size > 30_000_000) {
+        setStep('tooBig');
+        return;
+      }
       const content = await FileSystem.readAsStringAsync(uri, { encoding: isZip ? FileSystem.EncodingType.Base64 : FileSystem.EncodingType.UTF8 });
       const parsed = await parseExport(content, fileName || uri, isZip);
       setChat(parsed);
@@ -230,6 +236,19 @@ export default function Import() {
             {t('import.background')}
           </Txt>
           <Button title={t('import.done.cta')} onPress={() => resultCol && router.replace({ pathname: '/collection/[id]', params: { id: resultCol } })} style={{ alignSelf: 'stretch', marginTop: space.lg }} />
+        </View>
+      ) : null}
+
+      {step === 'tooBig' ? (
+        <View style={{ padding: space.xl, alignItems: 'center', gap: space.md }}>
+          <Text style={{ fontSize: 56 }}>📦</Text>
+          <Txt v="title2" center>
+            {t('import.tooBig.title')}
+          </Txt>
+          <Txt v="body" color={c.textSecondary} center>
+            {t('import.tooBig.body')}
+          </Txt>
+          <Button title={t('import.pickFile')} kind="secondary" onPress={pick} style={{ alignSelf: 'stretch', marginTop: space.lg }} />
         </View>
       ) : null}
 

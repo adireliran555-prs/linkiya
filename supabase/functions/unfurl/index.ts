@@ -131,12 +131,26 @@ Deno.serve(async (req) => {
   // `meta` lets the app send what it scraped on-device (Instagram blocks cloud IPs);
   // the server then only persists the image and writes the item.
   const { url, item_id, meta: clientMeta } = await req.json().catch(() => ({}));
-  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return json({ error: "bad_url" }, 400);
+  if (typeof url !== "string" || !/^https?:\/\//i.test(url) || isPrivateHost(url)) return json({ error: "bad_url" }, 400);
 
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Only items the caller can see; storage writes happen only for those.
+  let item: Record<string, unknown> | null = null;
+  if (typeof item_id === "string") {
+    const { data } = await userClient.from("items").select("id,kind,title,description,image_url,site_name").eq("id", item_id).maybeSingle();
+    if (!data) return json({ error: "not_found" }, 404);
+    item = data;
+  }
+
   let meta: Meta;
   if (clientMeta && (clientMeta.title || clientMeta.image)) {
-    meta = { url, domain: new URL(url).hostname.replace(/^www\./, ""), ...clientMeta };
+    meta = {
+      url,
+      domain: new URL(url).hostname.replace(/^www\./, ""),
+      title: typeof clientMeta.title === "string" ? clientMeta.title : undefined,
+      description: typeof clientMeta.description === "string" ? clientMeta.description : undefined,
+      image: typeof clientMeta.image === "string" && /^https:\/\//.test(clientMeta.image) && !isPrivateHost(clientMeta.image) ? clientMeta.image : undefined,
+      site_name: typeof clientMeta.site_name === "string" ? clientMeta.site_name : undefined,
+    };
   } else {
     try {
       meta = await scrape(url);
@@ -144,22 +158,36 @@ Deno.serve(async (req) => {
       meta = { url, domain: new URL(url).hostname.replace(/^www\./, "") };
     }
   }
-  if (meta.image) meta.image = await storeImage(admin, meta.image);
   if (meta.title) meta.title = meta.title.slice(0, 300);
   if (meta.description) meta.description = meta.description.slice(0, 1000);
 
-  // Update the item through the caller's client so RLS still decides who may edit it.
-  if (typeof item_id === "string") {
-    await userClient.from("items").update({
-      title: meta.title ?? null,
-      description: meta.description ?? null,
-      image_url: meta.image ?? null,
-      site_name: meta.site_name ?? null,
-      domain: meta.domain,
-      meta_status: meta.title || meta.image ? "done" : "failed",
-    }).eq("id", item_id).is("title", null);
-    await userClient.from("items").update({ meta_status: meta.title || meta.image ? "done" : "failed" })
-      .eq("id", item_id).eq("meta_status", "pending");
+  if (item) {
+    if (meta.image && !item.image_url) {
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      meta.image = await storeImage(admin, meta.image);
+    }
+    // Fill only empty fields; coupons/notes keep their own text (only a thumbnail is added).
+    const patch: Record<string, unknown> = { domain: meta.domain, meta_status: meta.title || meta.image ? "done" : "failed" };
+    if (!item.image_url && meta.image) patch.image_url = meta.image;
+    if (item.kind === "link") {
+      if (!item.title && meta.title) patch.title = meta.title;
+      if (!item.description && meta.description) patch.description = meta.description;
+      if (!item.site_name && meta.site_name) patch.site_name = meta.site_name;
+    }
+    // Through the caller's client so RLS decides who may edit it.
+    await userClient.from("items").update(patch).eq("id", item_id);
   }
   return json(meta);
 });
+
+function isPrivateHost(u: string): boolean {
+  try {
+    const h = new URL(u).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || !h.includes(".") && !h.includes(":")) return true;
+    if (/^(10|127|0)\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+    if (/^(::1|fc|fd|fe80)/.test(h)) return true;
+    return false;
+  } catch {
+    return true;
+  }
+}

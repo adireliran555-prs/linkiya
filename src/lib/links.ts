@@ -77,8 +77,8 @@ export function detectCoupon(text?: string | null): string | null {
   if (!text) return null;
   for (const re of COUPON_PATTERNS) {
     const code = text.match(re)?.[1];
-    // Avoid matching plain words: require a digit or all-caps.
-    if (code && (/\d/.test(code) || code === code.toUpperCase()) && /[A-Z0-9]{3}/i.test(code)) return code.toUpperCase();
+    // Real codes contain letters (bare numbers are usually gate codes or years); skip plain words too.
+    if (code && /[A-Z]/i.test(code) && (/\d/.test(code) || code === code.toUpperCase())) return code.toUpperCase();
   }
   return null;
 }

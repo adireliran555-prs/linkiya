@@ -56,7 +56,7 @@ export default function CollectionSettings() {
       <Group title={t('settings.sharing')}>
         {role !== 'viewer' ? <Row icon="person.badge.plus" label={t('invite.title')} onPress={() => router.push({ pathname: '/invite/[id]', params: { id } })} /> : null}
         {members.map((m, i) => {
-          const name = m.profile?.display_name || m.profile?.email || t('members.noName');
+          const name = m.profile?.display_name || (m.user_id === uid ? m.profile?.email : null) || t('members.noName');
           const isMe = m.user_id === uid;
           const canRemove = role === 'owner' && !isMe;
           return (

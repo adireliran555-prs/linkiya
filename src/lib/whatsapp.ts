@@ -7,25 +7,28 @@ export type ParsedChat = { name: string; links: FoundLink[]; coupons: { code: st
 
 // iOS:     [21/10/2026, 9:15:32] Name: text
 // Android: 21/10/2026, 9:15 - Name: text   (also 21.10.26 and US m/d/yy variants)
-const IOS_LINE = /^‎?\[(\d{1,2})[./](\d{1,2})[./](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s?[AP]M)?\]\s([^:]{1,60}):\s?([\s\S]*)$/i;
-const ANDROID_LINE = /^‎?(\d{1,2})[./](\d{1,2})[./](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?:\s?[AP]M)?\s[-–]\s([^:]{1,60}):\s?([\s\S]*)$/i;
+const IOS_LINE = /^\[(\d{1,2})[./](\d{1,2})[./](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:[\s ]?([AP]M))?\]\s([^:]{1,60}):\s?([\s\S]*)$/i;
+const ANDROID_LINE = /^(\d{1,2})[./](\d{1,2})[./](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?:[\s ]?([AP]M))?\s[-–]\s([^:]{1,60}):\s?([\s\S]*)$/i;
 
-function toIso(d: string, m: string, y: string, hh: string, mm: string): string | null {
+function toIso(d: string, m: string, y: string, hh: string, mm: string, ampm?: string): string | null {
   const year = y.length === 2 ? 2000 + Number(y) : Number(y);
   let day = Number(d);
   let month = Number(m);
-  if (month > 12 && day <= 12) [day, month] = [month, day]; // US order
-  const date = new Date(year, month - 1, day, Number(hh), Number(mm));
+  // 12-hour clocks come from US-locale exports, which are month-first.
+  if ((ampm && month <= 12 && day <= 12) || (month > 12 && day <= 12)) [day, month] = [month, day];
+  let hour = Number(hh) % (ampm ? 12 : 24);
+  if (ampm?.toUpperCase() === 'PM') hour += 12;
+  const date = new Date(year, month - 1, day, hour, Number(mm));
   return isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 export function parseChatText(text: string, fileName = ''): ParsedChat {
   const messages: { date: string | null; sender: string; text: string }[] = [];
   for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
-    const line = raw.replace(/[‎‏‪-‮⁦-⁩]/g, '');
+    const line = raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
     const m = line.match(IOS_LINE) ?? line.match(ANDROID_LINE);
     if (m) {
-      messages.push({ date: toIso(m[1], m[2], m[3], m[4], m[5]), sender: m[6].trim(), text: m[7] });
+      messages.push({ date: toIso(m[1], m[2], m[3], m[4], m[5], m[6]), sender: m[7].trim(), text: m[8] });
     } else if (messages.length) {
       messages[messages.length - 1].text += '\n' + raw;
     }

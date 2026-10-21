@@ -63,8 +63,12 @@ export function useItemActions() {
 
   const togglePin = async (item: Item) => {
     haptic.light();
-    await store.updateItem(item.id, { pinned: !item.pinned }).catch(() => toast(t('error.generic.title'), { tone: 'error' }));
-    toast(item.pinned ? t('toast.unpinned') : t('toast.pinned'));
+    try {
+      await store.updateItem(item.id, { pinned: !item.pinned });
+      toast(item.pinned ? t('toast.unpinned') : t('toast.pinned'));
+    } catch {
+      toast(t('error.generic.title'), { tone: 'error' });
+    }
   };
 
   const move = (item: Item) => {
@@ -74,8 +78,12 @@ export function useItemActions() {
       others.map((c) => ({
         label: `${c.emoji} ${c.name}`,
         run: async () => {
-          await store.updateItem(item.id, { collection_id: c.id }).catch(() => toast(t('error.generic.title'), { tone: 'error' }));
-          toast(t('toast.moved', { name: c.name }));
+          try {
+            await store.updateItem(item.id, { collection_id: c.id });
+            toast(t('toast.moved', { name: c.name }));
+          } catch {
+            toast(t('error.generic.title'), { tone: 'error' });
+          }
         },
       })),
     );
