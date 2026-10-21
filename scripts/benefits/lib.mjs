@@ -237,7 +237,7 @@ export async function extractRules(batch) {
         contents: [{ role: 'user', parts: [{ text: `${PROMPT}\n\n${text}` }] }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0 },
       }),
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(120000),
     });
     if (res.status === 429) {
       await sleep(30000);
@@ -268,12 +268,16 @@ export async function ingestClub(club_slug, rawIn, prefix = '') {
   const started = new Date().toISOString();
   const raw = [...new Map(rawIn.map((r) => [r.source_id, r])).values()];
   const scope = `club_slug=eq.${club_slug}${prefix ? `&source_id=like.${encodeURIComponent(prefix)}*` : ''}`;
-  const existing = new Map(((await db(`benefits?${scope}&select=source_id,content_hash`)) ?? []).map((r) => [r.source_id, r.content_hash]));
+  const existingRows = (await db(`benefits?${scope}&select=source_id,content_hash,confidence`)) ?? [];
+  const existing = new Map(existingRows.map((r) => [r.source_id, r.content_hash]));
+  // Rows that fell back to regex (AI timeout/quota) get another AI pass on the next run.
+  const lowConf = new Set(existingRows.filter((r) => (r.confidence ?? 0) < 0.5).map((r) => r.source_id));
   const changed = [];
   const unchanged = [];
   for (const r of raw) {
     const h = hash(JSON.stringify([r.title, r.description, r.terms, r.store_name, r.valid_until]));
-    (existing.get(r.source_id) === h && !process.env.FORCE_EXTRACT ? unchanged : changed).push({ ...r, content_hash: h });
+    const retryAi = !r.rules && GEMINI_KEY && lowConf.has(r.source_id);
+    (existing.get(r.source_id) === h && !process.env.FORCE_EXTRACT && !retryAi ? unchanged : changed).push({ ...r, content_hash: h });
   }
   console.log(`[${club_slug}] ${raw.length} benefits (${changed.length} new/changed)`);
 
