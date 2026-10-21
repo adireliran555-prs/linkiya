@@ -52,6 +52,7 @@ export default function Profile() {
           </Txt>
         </View>
         <Group title={t('settings.actions')}>
+          <Row icon="creditcard" label={t('settings.clubs')} onPress={() => router.push('/clubs')} />
           <Row icon="person.badge.plus" label={t('join.title')} onPress={() => router.push('/join')} />
           <Row icon="bubble.left.and.bubble.right" label={t('add.import')} onPress={() => router.push('/import')} />
           <Row icon="questionmark.circle" label={t('settings.howShare')} onPress={() => router.push('/how-share')} last />

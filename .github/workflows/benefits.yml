@@ -1,0 +1,32 @@
+# Nightly: refresh club benefits from each club's public pages into Supabase.
+name: Benefits ingest
+
+on:
+  schedule:
+    - cron: '30 1 * * *' # 04:30 Israel
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Space-separated sources (empty = all)'
+        required: false
+      force_extract:
+        description: 'Re-read all fine print with AI'
+        type: boolean
+        default: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ingest
+        env:
+          SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FORCE_EXTRACT: ${{ inputs.force_extract && '1' || '' }}
+        run: node scripts/benefits/run.mjs ${{ inputs.sources }}

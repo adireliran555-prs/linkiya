@@ -108,6 +108,10 @@ function Navigator() {
           <Stack.Screen name="join" options={modal} />
           <Stack.Screen name="import" options={{ ...modal, gestureEnabled: false }} />
           <Stack.Screen name="profile" options={modal} />
+          <Stack.Screen name="clubs" options={modal} />
+          <Stack.Screen name="stores" options={modal} />
+          <Stack.Screen name="benefit/[id]" options={modal} />
+          <Stack.Screen name="store/[id]" options={{ title: '' }} />
           <Stack.Screen name="add" options={sheet} />
           <Stack.Screen name="how-share" options={sheet} />
           <Stack.Screen name="invite/[id]" options={sheet} />

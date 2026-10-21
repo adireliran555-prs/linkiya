@@ -51,7 +51,7 @@ const FALLBACK: Record<string, string> = {
   link: '🔗', 'note.text': '📝', 'folder.badge.plus': '＋', 'bubble.left.and.bubble.right': '💬', checkmark: '✓',
   'arrow.up.arrow.down': '⇅', 'arrow.clockwise': '↻', 'safari': '🧭', 'person.crop.circle': '👤', 'list.bullet': '☰',
   'square.grid.2x2': '▦', 'exclamationmark.triangle': '⚠︎', 'clipboard': '📋', 'square.and.pencil': '✎', 'person.badge.plus': '＋',
-  'rectangle.portrait.and.arrow.right': '⇥', 'questionmark.circle': '?', 'arrow.right.arrow.left': '⇄', 'calendar': '📅',
+  'rectangle.portrait.and.arrow.right': '⇥', 'questionmark.circle': '?', 'arrow.right.arrow.left': '⇄', 'calendar': '📅', creditcard: '💳',
 };
 
 export function Icon({ name, size = 22, color, weight }: { name: string; size?: number; color?: string; weight?: SymbolViewProps['weight'] }) {

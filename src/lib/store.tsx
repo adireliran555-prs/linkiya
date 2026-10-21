@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import { cleanUrl, domainOf } from './links';
-import { supabase, type Collection, type Item, type Member, type Profile } from './supabase';
+import { supabase, type Club, type Collection, type Item, type Member, type Profile } from './supabase';
 import { enrichItem, type LinkMeta } from './unfurl';
 
 type Data = { collections: Collection[]; members: Member[]; profiles: Profile[]; items: Item[] };
@@ -43,6 +43,9 @@ type Store = Data & {
   previewInvite: (code: string) => Promise<{ collection_id: string; name: string; emoji: string; color: string; item_count: number; member_count: number; invited_by: string } | null>;
   joinCollection: (code: string) => Promise<string>;
   updateProfile: (displayName: string) => Promise<void>;
+  clubs: Club[];
+  myClubs: Set<string>;
+  setClub: (slug: string, on: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
 };
@@ -63,6 +66,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [data, setData] = useState<Data>(EMPTY);
   const [lastUsedCollection, setLastUsed] = useState<string | null>(null);
+  const [clubs, setClubs] = useState<Club[]>([]);
+  const [myClubs, setMyClubs] = useState<Set<string>>(new Set());
   const uid = session?.user.id ?? null;
   const enriching = useRef(new Set<string>());
 
@@ -124,6 +129,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [uid, fetchAll]);
+
+  // Club catalog + the user's own cards/memberships.
+  useEffect(() => {
+    if (!uid) {
+      setMyClubs(new Set());
+      return;
+    }
+    supabase.from('clubs').select('*').eq('active', true).order('sort').then(({ data }) => data && setClubs(data as Club[]));
+    supabase.from('user_clubs').select('club_slug').then(({ data }) => data && setMyClubs(new Set(data.map((r) => r.club_slug as string))));
+  }, [uid]);
 
   // Persist cache on changes (debounced).
   useEffect(() => {
@@ -394,6 +409,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             : [...d.profiles, { id: uid!, email: session?.user.email ?? null, display_name: displayName }],
         }));
       },
+      clubs,
+      myClubs,
+      async setClub(slug, on) {
+        setMyClubs((s) => {
+          const n = new Set(s);
+          if (on) n.add(slug);
+          else n.delete(slug);
+          return n;
+        });
+        const { error } = on
+          ? await supabase.from('user_clubs').insert({ club_slug: slug })
+          : await supabase.from('user_clubs').delete().eq('club_slug', slug).eq('user_id', uid!);
+        if (error && !/duplicate/i.test(error.message)) {
+          setMyClubs((s) => {
+            const n = new Set(s);
+            if (on) n.delete(slug);
+            else n.add(slug);
+            return n;
+          });
+          throw error;
+        }
+      },
       async signOut() {
         await supabase.auth.signOut();
         if (uid) AsyncStorage.removeItem(cacheKey(uid)).catch(() => {});
@@ -405,7 +442,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut();
       },
     };
-  }, [data, session, ready, loaded, uid, lastUsedCollection, fetchAll, upsertLocal, runEnrich, rememberCollection]);
+  }, [data, session, ready, loaded, uid, lastUsedCollection, clubs, myClubs, fetchAll, upsertLocal, runEnrich, rememberCollection]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

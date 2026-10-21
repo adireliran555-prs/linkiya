@@ -6,6 +6,7 @@ import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CodePill, ExpiryBadge, ItemThumb } from '@/components/cards';
+import { ItemDeals } from '@/components/deals';
 import { confirm, shareItem, useItemActions } from '@/components/item-actions';
 import { useToast } from '@/components/toast';
 import { SheetKAV, Button, Icon, Input, Label, ModalHeader, Press, Txt, ltrText } from '@/components/ui';
@@ -185,6 +186,10 @@ export default function ItemScreen() {
             {canEdit ? <ActionButton icon={item.pinned ? 'pin.slash' : 'pin'} label={item.pinned ? t('item.unpin') : t('item.pin')} active={item.pinned} onPress={() => actions.togglePin(item)} /> : null}
             {canEdit ? <ActionButton icon="arrow.right.arrow.left" label={t('item.move')} onPress={() => actions.move(item)} /> : null}
           </View>
+
+          {item.kind === 'link' || item.coupon_store ? (
+            <ItemDeals domain={item.domain} text={[item.coupon_store, item.site_name, item.title].filter(Boolean).join(' ')} price={item.price} />
+          ) : null}
 
           {col && cc ? (
             <Pressable

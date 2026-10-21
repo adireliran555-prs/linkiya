@@ -1,0 +1,41 @@
+// Nightly benefits ingest: club catalog → each source → AI/regex rules → Supabase.
+// Usage: node scripts/benefits/run.mjs [source ...]   (default: all)
+import fs from 'node:fs';
+
+import { ingestClub, upsertClubs } from './lib.mjs';
+import { rewards } from './sources/amex.mjs';
+import { merchants } from './sources/calextra.mjs';
+import { sale } from './sources/htzone.mjs';
+import { campaigns, mobileDiscounts } from './sources/max.mjs';
+
+const SOURCES = {
+  'max-campaigns': { club: 'max', run: () => campaigns() },
+  'max-mobile': { club: 'max', run: () => mobileDiscounts() },
+  amex: { club: 'amex', run: () => rewards() },
+  calextra: { club: 'cal', run: () => merchants() },
+  hitechzone: { club: 'hitechzone', run: () => sale() },
+};
+
+const clubs = JSON.parse(fs.readFileSync(new URL('./clubs.json', import.meta.url)));
+await upsertClubs(clubs.map((c) => ({ card_tied: null, site: null, ...c, active: true })));
+console.log(`clubs: ${clubs.length}`);
+
+const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SOURCES);
+const report = [];
+for (const name of wanted) {
+  const s = SOURCES[name];
+  if (!s) continue;
+  try {
+    const rows = await s.run();
+    console.log(`${name}: fetched ${rows.length}`);
+    if (!rows.length) throw new Error('0 rows — parser may be broken');
+    // Each source owns its `name:` prefix, so a failed or partial source never hides another's benefits.
+    await ingestClub(s.club, rows.map((r) => ({ ...r, source_id: `${name}:${r.source_id}` })), `${name}:`);
+    report.push(`✓ ${name}: ${rows.length}`);
+  } catch (e) {
+    console.error(`${name} failed:`, e.message);
+    report.push(`✗ ${name}: ${e.message}`);
+  }
+}
+console.log('\n' + report.join('\n'));
+if (report.some((r) => r.startsWith('✗'))) process.exitCode = 1;

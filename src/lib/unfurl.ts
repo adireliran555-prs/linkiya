@@ -1,11 +1,29 @@
 import { platformOf } from './links';
 import { supabase } from './supabase';
 
-export type LinkMeta = { title?: string; description?: string; image?: string; site_name?: string; url?: string; domain?: string };
+export type LinkMeta = { title?: string; description?: string; image?: string; site_name?: string; url?: string; domain?: string; price?: number; currency?: string };
 
-// Meta platforms only serve OpenGraph tags to their own crawler UA, and they block cloud IPs,
-// so Instagram/Facebook previews are scraped on the phone and the server just stores the image.
+// Many shops (and Meta) block cloud IPs, so previews are scraped on the phone first and the
+// server just stores the image. Meta only serves OpenGraph tags to its own crawler UA.
 const CRAWLER_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+const BROWSER_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+function extractPrice(html: string): { price?: number; currency?: string } {
+  const num = (s?: string) => {
+    if (!s) return undefined;
+    const n = Number(s.replace(/[^\d.,]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.'));
+    return Number.isFinite(n) && n > 0 && n < 1_000_000 ? n : undefined;
+  };
+  let price = num(metaTag(html, ['product:price:amount', 'og:price:amount']));
+  let currency = metaTag(html, ['product:price:currency', 'og:price:currency']);
+  if (!price) {
+    const m = html.match(/"price"\s*:\s*"?([\d.,]+)"?/) ?? html.match(/itemprop=["']price["'][^>]*content=["']([\d.,]+)/i);
+    price = num(m?.[1]);
+    currency ??= html.match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/)?.[1];
+  }
+  return price ? { price, currency: currency ?? 'ILS' } : {};
+}
 
 function decode(s: string) {
   return s
@@ -38,7 +56,9 @@ async function scrapeOnDevice(url: string): Promise<LinkMeta | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 9000);
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': CRAWLER_UA, 'Accept-Language': 'he-IL,he;q=0.9' }, signal: ctrl.signal });
+    const p = platformOf(url);
+    const ua = p === 'instagram' || p === 'facebook' ? CRAWLER_UA : BROWSER_UA;
+    const res = await fetch(url, { headers: { 'User-Agent': ua, 'Accept-Language': 'he-IL,he;q=0.9' }, signal: ctrl.signal });
     if (/accounts\/login/.test(res.url)) return null;
     const html = (await res.text()).slice(0, 1_500_000);
     let meta: LinkMeta = {
@@ -46,6 +66,7 @@ async function scrapeOnDevice(url: string): Promise<LinkMeta | null> {
       description: metaTag(html, ['og:description', 'description']),
       image: metaTag(html, ['og:image', 'twitter:image']),
       site_name: metaTag(html, ['og:site_name']),
+      ...extractPrice(html),
     };
     if (platformOf(url) === 'instagram') meta = tidyInstagram(meta);
     return meta.title || meta.image ? meta : null;
@@ -59,7 +80,8 @@ async function scrapeOnDevice(url: string): Promise<LinkMeta | null> {
 /** Fetch a preview without saving (for the save screen). */
 export async function previewLink(url: string): Promise<LinkMeta | null> {
   const p = platformOf(url);
-  if (p === 'instagram' || p === 'facebook') {
+  // YouTube/TikTok use oEmbed on the server; everything else is tried from the phone first.
+  if (p !== 'youtube' && p !== 'tiktok') {
     const local = await scrapeOnDevice(url);
     if (local) return local;
   }
@@ -72,7 +94,7 @@ export async function previewLink(url: string): Promise<LinkMeta | null> {
 export async function enrichItem(itemId: string, url: string, known?: LinkMeta | null) {
   let meta = known ?? null;
   const p = platformOf(url);
-  if (!meta && (p === 'instagram' || p === 'facebook')) meta = await scrapeOnDevice(url);
+  if (!meta && p !== 'youtube' && p !== 'tiktok') meta = await scrapeOnDevice(url);
   const { data, error } = await supabase.functions.invoke('unfurl', { body: { url, item_id: itemId, meta } });
   if (error) throw error;
   return data as LinkMeta;

@@ -41,6 +41,41 @@ export type Member = {
   joined_at: string;
 };
 
+export type Club = {
+  slug: string;
+  name_he: string;
+  name_en: string | null;
+  type: 'credit_card' | 'consumer_club' | 'workers' | 'army' | 'students' | 'telecom' | 'bank' | 'insurance' | 'retail' | 'other';
+  color: string | null;
+  site: string | null;
+  card_tied: string | null;
+  sort: number;
+};
+
+export type Store = { id: string; name_he: string; name_en: string | null; domains: string[]; aliases: string[]; category: string | null; logo_url: string | null };
+
+export type Benefit = {
+  id: string;
+  club_slug: string;
+  store_id: string | null;
+  title: string;
+  description: string | null;
+  terms: string | null;
+  source_url: string | null;
+  discount_kind: 'percent' | 'amount' | 'fixed_price' | 'points' | 'gift' | 'other';
+  value: number | null;
+  min_purchase: number | null;
+  max_discount: number | null;
+  channel: 'online' | 'store' | 'both';
+  pay_with_club_card: boolean;
+  coupon_code: string | null;
+  no_stacking: boolean;
+  excludes_sale_items: boolean;
+  conditions: string[];
+  valid_until: string | null;
+  last_seen_at: string;
+};
+
 export type Profile = { id: string; email: string | null; display_name: string };
 
 export type Item = {
@@ -62,6 +97,8 @@ export type Item = {
   source: 'app' | 'share' | 'whatsapp';
   meta_status: 'pending' | 'done' | 'failed';
   shared_at: string | null;
+  price?: number | null;
+  currency?: string | null;
   created_at: string;
   updated_at: string;
 };

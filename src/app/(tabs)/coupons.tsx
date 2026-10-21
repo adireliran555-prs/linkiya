@@ -5,11 +5,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CouponCard } from '@/components/cards';
 import { useItemActions } from '@/components/item-actions';
-import { Button, Chip, EmptyState, Txt } from '@/components/ui';
+import { Button, Chip, EmptyState, Press, Txt } from '@/components/ui';
 import { daysLeft } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import { t } from '@/lib/strings';
-import { space, useTheme } from '@/lib/theme';
+import { radius, space, useTheme } from '@/lib/theme';
 
 export default function Coupons() {
   const { c } = useTheme();
@@ -38,6 +38,13 @@ export default function Coupons() {
         ListHeaderComponent={
           <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.lg, gap: space.md }}>
             <Txt v="title1">{t('coupons.title')}</Txt>
+            <Press
+              onPress={() => router.push('/stores')}
+              style={{ height: 48, borderRadius: radius.full, backgroundColor: c.primarySoft, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg }}>
+              <Txt v="callout" color={c.primary} style={{ fontFamily: 'Rubik_600SemiBold' }}>
+                💰 {t('deals.findStore')}
+              </Txt>
+            </Press>
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               <Chip label={`${t('coupons.active')} · ${active.length}`} selected={tab === 'active'} onPress={() => setTab('active')} />
               <Chip label={`${t('coupons.expired')} · ${expired.length}`} selected={tab === 'expired'} onPress={() => setTab('expired')} />

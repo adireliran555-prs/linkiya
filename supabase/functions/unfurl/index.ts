@@ -12,7 +12,24 @@ const CRAWLER_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhi
 const BROWSER_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
-type Meta = { title?: string; description?: string; image?: string; site_name?: string; url: string; domain: string };
+type Meta = { title?: string; description?: string; image?: string; site_name?: string; url: string; domain: string; price?: number; currency?: string };
+
+// Product price from OpenGraph/product meta or schema.org JSON-LD.
+function extractPrice(html: string): { price?: number; currency?: string } {
+  const num = (s?: string) => {
+    if (!s) return undefined;
+    const n = Number(s.replace(/[^\d.,]/g, "").replace(/,(?=\d{3}\b)/g, "").replace(",", "."));
+    return Number.isFinite(n) && n > 0 && n < 1_000_000 ? n : undefined;
+  };
+  let price = num(metaTag(html, ["product:price:amount", "og:price:amount", "twitter:data1"]));
+  let currency = metaTag(html, ["product:price:currency", "og:price:currency"]);
+  if (!price) {
+    const m = html.match(/"price"\s*:\s*"?([\d.,]+)"?/) ?? html.match(/itemprop=["']price["'][^>]*content=["']([\d.,]+)/i);
+    price = num(m?.[1]);
+    currency ??= html.match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/)?.[1];
+  }
+  return price ? { price, currency: currency ?? "ILS" } : {};
+}
 
 function decodeEntities(s: string): string {
   return s
@@ -90,6 +107,7 @@ async function scrape(url: string): Promise<Meta> {
     out.description ??= metaTag(html, ["og:description", "twitter:description", "description"]);
     out.image ??= metaTag(html, ["og:image:secure_url", "og:image", "twitter:image", "twitter:image:src"]);
     out.site_name ??= metaTag(html, ["og:site_name", "application-name"]);
+    Object.assign(out, extractPrice(html));
     if (out.image && !/^https?:/.test(out.image)) out.image = new URL(out.image, finalUrl).toString();
   } else {
     await res.body?.cancel();
@@ -136,7 +154,7 @@ Deno.serve(async (req) => {
   // Only items the caller can see; storage writes happen only for those.
   let item: Record<string, unknown> | null = null;
   if (typeof item_id === "string") {
-    const { data } = await userClient.from("items").select("id,kind,title,description,image_url,site_name").eq("id", item_id).maybeSingle();
+    const { data } = await userClient.from("items").select("id,kind,title,description,image_url,site_name,price").eq("id", item_id).maybeSingle();
     if (!data) return json({ error: "not_found" }, 404);
     item = data;
   }
@@ -150,6 +168,8 @@ Deno.serve(async (req) => {
       description: typeof clientMeta.description === "string" ? clientMeta.description : undefined,
       image: typeof clientMeta.image === "string" && /^https:\/\//.test(clientMeta.image) && !isPrivateHost(clientMeta.image) ? clientMeta.image : undefined,
       site_name: typeof clientMeta.site_name === "string" ? clientMeta.site_name : undefined,
+      price: typeof clientMeta.price === "number" && clientMeta.price > 0 && clientMeta.price < 1_000_000 ? clientMeta.price : undefined,
+      currency: typeof clientMeta.currency === "string" ? clientMeta.currency.slice(0, 3) : undefined,
     };
   } else {
     try {
@@ -173,6 +193,10 @@ Deno.serve(async (req) => {
       if (!item.title && meta.title) patch.title = meta.title;
       if (!item.description && meta.description) patch.description = meta.description;
       if (!item.site_name && meta.site_name) patch.site_name = meta.site_name;
+      if (item.price == null && meta.price) {
+        patch.price = meta.price;
+        patch.currency = meta.currency ?? "ILS";
+      }
     }
     // Through the caller's client so RLS decides who may edit it.
     await userClient.from("items").update(patch).eq("id", item_id);
