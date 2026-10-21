@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useStoreDeals, type StoreDeals } from '@/lib/deals';
 import { bestPlans, headline, type Channel, type Offer, type Plan } from '@/lib/optimizer';
 import { useStore } from '@/lib/store';
-import { t } from '@/lib/strings';
+import { ltr, t } from '@/lib/strings';
 import type { Benefit, Club } from '@/lib/supabase';
 import { radius, space, useTheme } from '@/lib/theme';
 import { Chip, Icon, Input, Press, Txt, ltrText } from './ui';
@@ -163,7 +163,7 @@ export function DealsPanel({ deals, initialPrice, initialChannel = 'online' }: {
       {sorted.length ? (
         <View>
           <Txt v="headline" style={{ marginTop: space.md }}>
-            {t('deals.allAt', { store: deals.store.name_he, n: sorted.length })}
+            {t('deals.allAt', { store: ltr(deals.store.name_he), n: sorted.length })}
           </Txt>
           {sorted.map((b, i) => (
             <BenefitRow key={b.id} b={b} club={byClub.get(b.club_slug)} owned={myClubs.has(b.club_slug)} last={i === sorted.length - 1} />
@@ -194,7 +194,7 @@ export function ItemDeals({ domain, text, price }: { domain: string | null; text
   return (
     <View style={{ marginTop: space.xl, gap: space.md }}>
       <Pressable onPress={() => router.push({ pathname: '/store/[id]', params: { id: deals.store!.id } })} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Txt v="title2">💰 {t('deals.title', { store: deals.store.name_he })}</Txt>
+        <Txt v="title2">💰 {t('deals.title', { store: ltr(deals.store.name_he) })}</Txt>
         <Icon name="chevron.forward" size={14} color={c.textTertiary} />
       </Pressable>
       <DealsPanel deals={deals} initialPrice={price} />
