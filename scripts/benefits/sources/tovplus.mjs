@@ -9,6 +9,8 @@
 import { get, UA } from '../lib.mjs';
 
 export const club = 'tovplus';
+// tovplus.org.il doesn't hand sessions to non-Israeli IPs (GitHub runners) — run locally.
+export const cloudOk = false;
 const BASE = 'https://www.tovplus.org.il';
 
 const ENT = { nbsp: ' ', quot: '"', amp: '&', lt: '<', gt: '>', apos: "'", '#39': "'", rlm: '', lrm: '', ndash: '–', mdash: '—', hellip: '…', shy: '', zwnj: '' };

@@ -20,14 +20,17 @@ const SOURCES = {
 for (const f of fs.readdirSync(new URL('./sources/', import.meta.url))) {
   if (!f.endsWith('.mjs')) continue;
   const m = await import(new URL(`./sources/${f}`, import.meta.url));
-  if (m.club && typeof m.collect === 'function') SOURCES[f.replace(/\.mjs$/, '')] = { club: m.club, run: () => m.collect() };
+  if (m.club && typeof m.collect === 'function') SOURCES[f.replace(/\.mjs$/, '')] = { club: m.club, run: () => m.collect(), cloudOk: m.cloudOk !== false };
 }
 
 const clubs = JSON.parse(fs.readFileSync(new URL('./clubs.json', import.meta.url)));
 await upsertClubs(clubs.map((c) => ({ card_tied: null, site: null, ...c, active: true })));
 console.log(`clubs: ${clubs.length}`);
 
-const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SOURCES);
+// Some sites only answer Israeli IPs; those run from a local machine, not the nightly cloud job.
+const wanted = process.argv.slice(2).length
+  ? process.argv.slice(2)
+  : Object.keys(SOURCES).filter((k) => !(process.env.GITHUB_ACTIONS && SOURCES[k].cloudOk === false));
 const report = [];
 for (const name of wanted) {
   const s = SOURCES[name];
