@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
@@ -63,6 +64,7 @@ export default function Profile() {
         </Group>
         <Txt v="footnote" color={c.textTertiary} center style={{ marginTop: space.xl }}>
           {t('app.name')} · {t('settings.version', { v: Constants.expoConfig?.version ?? '1.0.0' })}
+          {Updates.updateId ? ` · ${Updates.updateId.slice(0, 8)}` : ''}
         </Txt>
       </ScrollView>
     </SafeAreaView>

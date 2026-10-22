@@ -1,0 +1,32 @@
+# Over-the-air update: every push to main that touches app code is published to our own update
+# server; phones on the same runtimeVersion get it on next launch. Native changes (new native
+# module, plugin, share extension) need a runtimeVersion bump in app.json + a new .ipa instead.
+name: OTA update
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'assets/**', 'app.json', 'package.json', 'package-lock.json']
+  workflow_dispatch:
+
+concurrency:
+  group: ota
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_KEY }}
+      SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/publish-update.mjs

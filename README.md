@@ -23,3 +23,8 @@ supabase functions deploy unfurl --use-api
 - Nightly GitHub Action (`.github/workflows/benefits.yml`) refreshes most clubs.
 - Tov+ and Pais Plus only answer Israeli IPs: refresh them from an Israeli network with
   `npm run benefits:local` (needs `.env.benefits` with SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY).
+
+## Updates
+- **Over the air (automatic):** pushing app code to `main` runs `.github/workflows/ota.yml`, which publishes to our
+  self-hosted update server (`supabase/functions/updates` + Storage bucket `updates`). Phones pick it up on next launch.
+- **New .ipa (manual install):** needed only when native code changes. Bump `runtimeVersion` in `app.json`, then tag `vX.Y.Z`.

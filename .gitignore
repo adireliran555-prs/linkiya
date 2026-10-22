@@ -46,3 +46,4 @@ example
 Payload/
 *.ipa
 .env.benefits
+dist-update

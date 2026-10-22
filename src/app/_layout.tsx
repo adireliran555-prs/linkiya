@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from '@/components/toast';
 import { extractUrls } from '@/lib/links';
+import { startOtaUpdates } from '@/lib/ota';
 import { takePendingHref } from '@/lib/pending';
 import { StoreProvider, useStore } from '@/lib/store';
 import { fonts, useTheme } from '@/lib/theme';
@@ -125,6 +126,7 @@ function Navigator() {
 
 export default function RootLayout() {
   const [loaded] = useFonts({ Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold, Rubik_700Bold });
+  useEffect(() => startOtaUpdates(), []);
   if (!loaded) return null;
   return (
     <ShareIntentProvider options={{ disabled: shareIntentDisabled, resetOnBackground: true }}>
