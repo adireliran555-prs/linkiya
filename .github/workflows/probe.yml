@@ -1,0 +1,21 @@
+# Manual research helper: fetch a few public URLs from GitHub's network and keep the responses.
+name: Probe URLs
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: 'Space-separated URLs'
+        required: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir out; i=0
+          for u in ${{ inputs.urls }}; do i=$((i+1))
+            curl -sL -m 30 -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 LinkiyaBenefitsBot/1.0" \
+              -H "Accept-Language: he-IL,he;q=0.9" -o out/$i.body -w "$u -> %{http_code} %{size_download}B %{url_effective}\n" "$u" || echo "$u -> failed"; sleep 1
+          done | tee out/index.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: out, retention-days: 3 }
