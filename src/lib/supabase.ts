@@ -74,6 +74,7 @@ export type Benefit = {
   conditions: string[];
   valid_until: string | null;
   last_seen_at: string;
+  created_by?: string | null;
 };
 
 export type Profile = { id: string; email: string | null; display_name: string };

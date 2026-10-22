@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { EmptyState, Icon, Input, ModalHeader, Txt } from '@/components/ui';
+import { Button, EmptyState, Icon, Input, ModalHeader, Txt } from '@/components/ui';
 import { searchStores } from '@/lib/deals';
 import { t } from '@/lib/strings';
 import type { Store } from '@/lib/supabase';
@@ -34,7 +34,17 @@ export default function Stores() {
         keyExtractor={(s) => s.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: space.lg }}
-        ListEmptyComponent={q.trim().length >= 2 ? <EmptyState emoji="🛍️" title={t('stores.none', { q: q.trim() })} /> : <Txt v="footnote" color={c.textSecondary}>{t('stores.tip')}</Txt>}
+        ListEmptyComponent={
+          q.trim().length >= 2 ? (
+            <EmptyState emoji="🛍️" title={t('stores.none', { q: q.trim() })}>
+              <Button kind="secondary" icon="plus" title={t('userBenefit.addFor', { q: q.trim() })} onPress={() => router.push({ pathname: '/benefit-new', params: { storeName: q.trim() } })} />
+            </EmptyState>
+          ) : (
+            <Txt v="footnote" color={c.textSecondary}>
+              {t('stores.tip')}
+            </Txt>
+          )
+        }
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push({ pathname: '/store/[id]', params: { id: item.id } })}

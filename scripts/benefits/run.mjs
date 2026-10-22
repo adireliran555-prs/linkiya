@@ -16,6 +16,13 @@ const SOURCES = {
   hitechzone: { club: 'hitechzone', run: () => sale() },
 };
 
+// Plug-in collectors: any sources/*.mjs exporting `club` + `collect()` (one file per club source).
+for (const f of fs.readdirSync(new URL('./sources/', import.meta.url))) {
+  if (!f.endsWith('.mjs')) continue;
+  const m = await import(new URL(`./sources/${f}`, import.meta.url));
+  if (m.club && typeof m.collect === 'function') SOURCES[f.replace(/\.mjs$/, '')] = { club: m.club, run: () => m.collect() };
+}
+
 const clubs = JSON.parse(fs.readFileSync(new URL('./clubs.json', import.meta.url)));
 await upsertClubs(clubs.map((c) => ({ card_tied: null, site: null, ...c, active: true })));
 console.log(`clubs: ${clubs.length}`);

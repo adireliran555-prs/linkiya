@@ -94,12 +94,12 @@ export type StoreDeals = {
 };
 
 /** Everything needed to show deals for one store. Pass a store id, or a link to match. */
-export function useStoreDeals(input: { storeId?: string; domain?: string | null; text?: string | null }): StoreDeals {
+export function useStoreDeals(input: { storeId?: string; domain?: string | null; text?: string | null; reload?: number }): StoreDeals {
   const { clubs, myClubs, items } = useStore();
   const [store, setStore] = useState<Store | null>(null);
   const [benefits, setBenefits] = useState<Benefit[]>([]);
   const [loading, setLoading] = useState(true);
-  const key = `${input.storeId ?? ''}|${input.domain ?? ''}|${input.text ?? ''}`;
+  const key = `${input.storeId ?? ''}|${input.domain ?? ''}|${input.text ?? ''}|${input.reload ?? 0}`;
 
   useEffect(() => {
     let cancelled = false;

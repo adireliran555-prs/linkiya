@@ -80,6 +80,7 @@ export function BenefitRow({ b, club, owned, last }: { b: Benefit; club?: Club; 
             <Txt v="footnote" color={c.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>
               {club?.name_he ?? b.club_slug}
               {owned ? ` · ${t('deals.yours')}` : ''}
+              {b.created_by ? ` · ${t('userBenefit.mine')}` : ''}
             </Txt>
           </View>
           <Txt v="callout" numberOfLines={2}>
@@ -179,6 +180,13 @@ export function DealsPanel({ deals, initialPrice, initialChannel = 'online' }: {
           🏷️ {t('deals.yourCoupons', { n: deals.coupons.length })}
         </Txt>
       ) : null}
+      <Press
+        onPress={() => router.push({ pathname: '/benefit-new', params: { store: deals.store!.id, storeName: deals.store!.name_he } })}
+        style={{ paddingVertical: space.md }}>
+        <Txt v="callout" color={c.primary}>
+          ＋ {t('userBenefit.add')}
+        </Txt>
+      </Press>
       <Txt v="caption" color={c.textTertiary}>
         {t('deals.disclaimer')}
       </Txt>

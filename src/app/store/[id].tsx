@@ -1,4 +1,5 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView } from 'react-native';
 
 import { DealsPanel } from '@/components/deals';
@@ -9,7 +10,10 @@ import { space, useTheme } from '@/lib/theme';
 export default function StoreScreen() {
   const { id, price } = useLocalSearchParams<{ id: string; price?: string }>();
   const { c } = useTheme();
-  const deals = useStoreDeals({ storeId: id });
+  // Refetch when returning from "add a benefit".
+  const [reload, setReload] = useState(0);
+  useFocusEffect(useCallback(() => setReload((r) => r + 1), []));
+  const deals = useStoreDeals({ storeId: id, reload });
   return (
     <SheetKAV>
       <Stack.Screen options={{ title: deals.store?.name_he ?? '' }} />

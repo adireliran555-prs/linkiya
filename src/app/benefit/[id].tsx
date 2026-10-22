@@ -80,6 +80,17 @@ export default function BenefitScreen() {
             {t('benefit.checked', { date: shortDate(b.last_seen_at.slice(0, 10)) })}
           </Txt>
           {b.source_url ? <Button kind="secondary" icon="safari" title={t('benefit.source')} onPress={() => Linking.openURL(b.source_url!)} /> : null}
+          {b.created_by ? (
+            <Button
+              kind="danger"
+              icon="trash"
+              title={t('userBenefit.delete')}
+              onPress={async () => {
+                await supabase.from('benefits').delete().eq('id', b.id);
+                router.back();
+              }}
+            />
+          ) : null}
         </ScrollView>
       ) : null}
     </SafeAreaView>
