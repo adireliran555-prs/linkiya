@@ -55,7 +55,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "benefits:local": "node --env-file=.env.benefits scripts/benefits/run.mjs --local"
   },
   "private": true
 }

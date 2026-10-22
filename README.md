@@ -18,3 +18,8 @@ npx expo start --web   # quick UI check (share extension is iOS-only)
 supabase db push       # migrations
 supabase functions deploy unfurl --use-api
 ```
+
+## Benefits data
+- Nightly GitHub Action (`.github/workflows/benefits.yml`) refreshes most clubs.
+- Tov+ and Pais Plus only answer Israeli IPs: refresh them from an Israeli network with
+  `npm run benefits:local` (needs `.env.benefits` with SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY).

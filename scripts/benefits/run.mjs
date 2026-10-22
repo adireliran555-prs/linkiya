@@ -28,8 +28,12 @@ await upsertClubs(clubs.map((c) => ({ card_tied: null, site: null, ...c, active:
 console.log(`clubs: ${clubs.length}`);
 
 // Some sites only answer Israeli IPs; those run from a local machine, not the nightly cloud job.
-const wanted = process.argv.slice(2).length
-  ? process.argv.slice(2)
+// `--local` = only the Israel-only sources (run from an Israeli network).
+const args = process.argv.slice(2);
+const wanted = args.includes('--local')
+  ? Object.keys(SOURCES).filter((k) => SOURCES[k].cloudOk === false)
+  : args.length
+  ? args
   : Object.keys(SOURCES).filter((k) => !(process.env.GITHUB_ACTIONS && SOURCES[k].cloudOk === false));
 const report = [];
 for (const name of wanted) {

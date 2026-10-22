@@ -60,7 +60,7 @@ export function norm(s) {
     .trim();
 }
 // Link hosts that are never a shop's own site (social, shorteners, link-in-bio, maps…).
-const GENERIC = /(^|\.)(instagram\.com|facebook\.com|fb\.com|fb\.me|tiktok\.com|youtube\.com|youtu\.be|linktr\.ee|bit\.ly|tinyurl\.com|wa\.me|whatsapp\.com|google\.com|goo\.gl|g\.page|waze\.com|t\.co|twitter\.com|x\.com|linkedin\.com|wix\.com|wixsite\.com|forms\.gle|apple\.com|play\.google\.com|onelink\.me|app\.link|rebrand\.ly|lnk\.to|ow\.ly|buff\.ly|cutt\.ly|max\.co\.il|cal-online\.co\.il|isracard\.co\.il|americanexpress\.co\.il|htzone\.co\.il|calextra\.co\.il|buyme\.co\.il|easy\.co\.il|10bis\.co\.il|wolt\.com)$/;
+const GENERIC = /(^|\.)(instagram\.com|facebook\.com|fb\.com|fb\.me|tiktok\.com|youtube\.com|youtu\.be|linktr\.ee|bit\.ly|tinyurl\.com|wa\.me|whatsapp\.com|google\.com|goo\.gl|g\.page|waze\.com|t\.co|twitter\.com|x\.com|linkedin\.com|wix\.com|wixsite\.com|forms\.gle|apple\.com|play\.google\.com|onelink\.me|app\.link|rebrand\.ly|lnk\.to|ow\.ly|buff\.ly|cutt\.ly|max\.co\.il|cal-online\.co\.il|isracard\.co\.il|americanexpress\.co\.il|htzone\.co\.il|calextra\.co\.il|buyme\.co\.il|easy\.co\.il|10bis\.co\.il|wolt\.com|safelinks\.protection\.outlook\.com|shopify\.com|cloudfront\.net|amazonaws\.com)$/;
 
 export function domainOf(u) {
   try {
