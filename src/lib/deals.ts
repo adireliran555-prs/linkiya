@@ -19,9 +19,10 @@ export const CLUB_TYPE_LABEL: Record<Club['type'], string> = {
   other: 'אחר',
 };
 
-export async function findStore(domain: string | null | undefined, text?: string | null): Promise<Store | null> {
+/** Stores matching a link — usually one; several when the same brand exists under a few names. */
+export async function findStores(domain: string | null | undefined, text?: string | null): Promise<Store[]> {
   const { data } = await supabase.rpc('match_store', { p_domain: domain ?? '', p_text: text ? normalize(text) : null });
-  return (data as Store[] | null)?.[0] ?? null;
+  return (data as Store[] | null) ?? [];
 }
 
 export async function searchStores(q: string): Promise<Store[]> {
@@ -105,12 +106,16 @@ export function useStoreDeals(input: { storeId?: string; domain?: string | null;
     let cancelled = false;
     (async () => {
       setLoading(true);
-      let s: Store | null = null;
-      if (input.storeId) s = ((await supabase.from('stores').select('*').eq('id', input.storeId).maybeSingle()).data as Store) ?? null;
-      else s = await findStore(input.domain, input.text);
+      let matches: Store[] = [];
+      if (input.storeId) {
+        const one = (await supabase.from('stores').select('*').eq('id', input.storeId).maybeSingle()).data as Store | null;
+        matches = one ? [one] : [];
+      } else matches = await findStores(input.domain, input.text);
+      const s = matches[0] ?? null;
       let bs: Benefit[] = [];
-      if (s) {
-        const { data } = await supabase.from('benefits').select('*').eq('store_id', s.id).eq('active', true);
+      if (matches.length) {
+        // Same brand saved under several names → show all their benefits together.
+        const { data } = await supabase.from('benefits').select('*').in('store_id', matches.map((m) => m.id)).eq('active', true);
         bs = ((data as Benefit[]) ?? []).filter((b) => !b.valid_until || (daysLeft(b.valid_until) ?? 0) >= 0);
       }
       if (cancelled) return;

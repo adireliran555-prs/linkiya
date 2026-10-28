@@ -30,3 +30,10 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FORCE_EXTRACT: ${{ inputs.force_extract && '1' || '' }}
         run: node scripts/benefits/run.mjs ${{ inputs.sources }}
+      - name: Find websites for new stores
+        if: always()
+        env:
+          SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/benefits/enrich-domains.mjs 200
