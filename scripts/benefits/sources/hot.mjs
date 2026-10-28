@@ -5,6 +5,8 @@
 import { get } from '../lib.mjs';
 
 export const club = 'hot';
+// Blocks GitHub's US runners; refresh from an Israeli network (npm run benefits:local).
+export const cloudOk = false;
 const URL_ = 'https://www.hot.net.il/heb/info/customer-benefits/';
 
 const dec = (s) => String(s ?? '').replace(/&#x([0-9a-f]+);/gi, (_, x) => String.fromCodePoint(parseInt(x, 16))).replace(/&#(\d+);/g, (_, x) => String.fromCodePoint(+x));

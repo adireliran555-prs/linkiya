@@ -6,6 +6,8 @@
 import { get } from '../lib.mjs';
 
 export const club = 'bank-hapoalim';
+// Blocks GitHub's US runners; refresh from an Israeli network (npm run benefits:local).
+export const cloudOk = false;
 const URL_ = 'https://www.bankhapoalim.co.il/poalim-wonder';
 const GENERAL_TERMS =
   'למחזיקים בכרטיס אשראי משתתף של בנק הפועלים ומצורפים ל"פועלים באינטרנט". בכפוף לתקנון ולתנאי השימוש באפליקציית Poalim Wonder. המימוש באפליקציית Poalim Wonder.';

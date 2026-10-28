@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CollectionTile, ItemCard, ItemRow, NewCollectionTile } from '@/components/cards';
-import { confirm, showMenu, useItemActions } from '@/components/item-actions';
+import { ItemCard, ItemRow } from '@/components/cards';
+import { FoldersSection } from '@/components/folders';
+import { useItemActions } from '@/components/item-actions';
 import { useToast } from '@/components/toast';
 import { Avatar, Button, Chip, EmptyState, Icon, Press, SectionTitle, Skeleton, Txt } from '@/components/ui';
 import { useStore } from '@/lib/store';
-import { countItems, t } from '@/lib/strings';
-import type { Collection } from '@/lib/supabase';
+import { t } from '@/lib/strings';
 import { collectionColors, radius, space, useTheme, type PaletteKey } from '@/lib/theme';
 
 const STARTERS: { name: string; emoji: string; color: PaletteKey }[] = [
@@ -40,11 +40,6 @@ export default function Home() {
   const hasImported = store.collections.some((x) => x.source_chat);
   const tileW = (Math.min(width, 600) - space.lg * 2 - space.md) / 2;
 
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const i of store.items) m.set(i.collection_id, (m.get(i.collection_id) ?? 0) + 1);
-    return m;
-  }, [store.items]);
   const pinned = useMemo(() => store.items.filter((i) => i.pinned).slice(0, 12), [store.items]);
   const recent = useMemo(() => store.items.slice(0, 8), [store.items]);
   const name = store.me?.display_name?.trim();
@@ -55,30 +50,6 @@ export default function Home() {
     setRefreshing(false);
   };
 
-  const collectionMenu = (col: Collection) => {
-    const role = store.myRole(col.id);
-    showMenu(`${col.emoji} ${col.name}`, [
-      ...(role !== 'viewer' ? [{ label: t('menu.edit'), run: () => router.push({ pathname: '/collection-edit', params: { id: col.id } }) }] : []),
-      ...(role !== 'viewer' ? [{ label: t('menu.share'), run: () => router.push({ pathname: '/invite/[id]', params: { id: col.id } }) }] : []),
-      role === 'owner'
-        ? {
-            label: t('collection.delete'),
-            destructive: true,
-            run: () =>
-              confirm(t('collection.delete.confirm.title', { name: col.name }), t('collection.delete.confirm.body', { count: countItems(counts.get(col.id) ?? 0) }), t('action.delete'), () =>
-                store.deleteCollection(col.id).catch(() => toast(t('error.generic.title'), { tone: 'error' })),
-              ),
-          }
-        : {
-            label: t('collection.leave'),
-            destructive: true,
-            run: () => confirm(t('collection.leave.confirm.title', { name: col.name }), t('collection.leave.confirm.body'), t('collection.leave'), () =>
-              store.leaveCollection(col.id).catch(() => toast(t('error.generic.title'), { tone: 'error' })),
-            ),
-          },
-    ]);
-  };
-
   const createStarter = async (s: (typeof STARTERS)[number]) => {
     try {
       await store.createCollection(s);
@@ -87,8 +58,6 @@ export default function Home() {
       toast(t('error.generic.title'), { tone: 'error' });
     }
   };
-
-  const memberNames = (cid: string) => store.membersOf(cid).map((m) => m.profile?.display_name || '?');
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
@@ -167,21 +136,7 @@ export default function Home() {
               </>
             ) : null}
 
-            <SectionTitle title={t('home.collections')} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, paddingHorizontal: space.lg }}>
-              {store.collections.map((col) => (
-                <CollectionTile
-                  key={col.id}
-                  collection={col}
-                  count={counts.get(col.id) ?? 0}
-                  members={memberNames(col.id)}
-                  width={tileW}
-                  onPress={() => router.push({ pathname: '/collection/[id]', params: { id: col.id } })}
-                  onLongPress={() => collectionMenu(col)}
-                />
-              ))}
-              <NewCollectionTile width={tileW} onPress={() => router.push('/collection-edit')} />
-            </View>
+            <FoldersSection folders={store.topLevel} prefsKey="home" title={t('home.collections')} />
 
             {recent.length ? (
               <>

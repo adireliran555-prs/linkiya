@@ -6,6 +6,8 @@
 import { get } from '../lib.mjs';
 
 export const club = 'rami-levy';
+// Blocks GitHub's US runners; refresh from an Israeli network (npm run benefits:local).
+export const cloudOk = false;
 const BASE = 'https://hamoadon.rami-levy.co.il';
 
 const ENT = { nbsp: ' ', quot: '"', amp: '&', lt: '<', gt: '>', ndash: '–', mdash: '—', rsquo: '’', hellip: '…' };

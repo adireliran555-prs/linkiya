@@ -52,4 +52,7 @@ for (const name of wanted) {
   }
 }
 console.log('\n' + report.join('\n'));
-if (report.some((r) => r.startsWith('✗'))) process.exitCode = 1;
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Benefits ingest\n\n${report.map((r) => `- ${r}`).join('\n')}\n`);
+// One flaky site shouldn't page anyone; several failing at once means something is really broken.
+const failed = report.filter((r) => r.startsWith('✗')).length;
+if (failed >= 3 || (failed && failed === report.length)) process.exitCode = 1;

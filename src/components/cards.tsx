@@ -9,7 +9,7 @@ import { countItems, t, type StringKey } from '@/lib/strings';
 import type { Collection, Item } from '@/lib/supabase';
 import { collectionColors, platformColors, radius, space, useTheme } from '@/lib/theme';
 import { useToast } from './toast';
-import { Avatar, Chip, EmojiCircle, haptic, Icon, ltrText, Press, Txt } from './ui';
+import { Avatar, Chip, haptic, Icon, ltrText, Press, Txt } from './ui';
 
 const TYPE_EMOJI: Record<ItemType, string> = { instagram: '📸', facebook: '👥', tiktok: '🎵', youtube: '▶️', web: '🔗', coupon: '🏷️', note: '📝' };
 
@@ -211,9 +211,47 @@ export function CouponCard({ item, collection, onPress, onLongPress }: { item: I
   );
 }
 
+/** Up to 3 of the folder's newest link pictures as a mosaic; falls back to the emoji on its tint. */
+export function FolderCover({ collection, images, width, height, rounded = radius.xl }: { collection: Collection; images: string[]; width: number; height: number; rounded?: number }) {
+  const { isDark } = useTheme();
+  const col = collectionColors(collection.color, isDark);
+  const pics = images.slice(0, 3);
+  const gap = 2;
+  const box = { width, height, borderTopStartRadius: rounded, borderTopEndRadius: rounded, overflow: 'hidden' as const, backgroundColor: col.tint };
+  if (!pics.length) {
+    return (
+      <View style={[box, { alignItems: 'center', justifyContent: 'center' }]}>
+        <Text style={{ fontSize: Math.min(width, height) * 0.42 }}>{collection.emoji}</Text>
+      </View>
+    );
+  }
+  const img = (uri: string, w: number, h: number) => <Image key={uri} source={{ uri }} style={{ width: w, height: h, backgroundColor: col.tint }} contentFit="cover" transition={200} />;
+  return (
+    <View style={[box, { flexDirection: 'row', gap }]}>
+      {pics.length === 1
+        ? img(pics[0], width, height)
+        : pics.length === 2
+          ? [img(pics[0], (width - gap) / 2, height), img(pics[1], (width - gap) / 2, height)]
+          : [
+              img(pics[0], (width * 2) / 3 - gap / 2, height),
+              <View key="side" style={{ gap }}>
+                {img(pics[1], width / 3 - gap / 2, (height - gap) / 2)}
+                {img(pics[2], width / 3 - gap / 2, (height - gap) / 2)}
+              </View>,
+            ]}
+    </View>
+  );
+}
+
+function folderMeta(count: number, subfolders: number) {
+  return subfolders ? `${countItems(count)} · ${t('folder.subCount', { n: subfolders })}` : countItems(count);
+}
+
 export function CollectionTile({
   collection,
   count,
+  subfolders = 0,
+  images = [],
   members,
   onPress,
   onLongPress,
@@ -221,52 +259,100 @@ export function CollectionTile({
 }: {
   collection: Collection;
   count: number;
+  subfolders?: number;
+  images?: string[];
   members: string[];
   onPress: () => void;
   onLongPress?: () => void;
   width: number;
 }) {
-  const { isDark, c } = useTheme();
+  const { isDark, c, shadow } = useTheme();
   const col = collectionColors(collection.color, isDark);
+  const coverH = width * 0.62;
   return (
     <Press
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
-      accessibilityLabel={`${collection.name}, ${countItems(count)}`}
-      style={{ width, height: width * 0.92, borderRadius: radius.xl, backgroundColor: col.tint, padding: space.lg, justifyContent: 'space-between' }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <EmojiCircle emoji={collection.emoji} color={col.solid} size={48} />
-        {members.length > 1 ? (
-          <View style={{ flexDirection: 'row' }}>
-            {members.slice(0, 3).map((n, i) => (
-              <View key={i} style={{ marginStart: i ? -10 : 0 }}>
-                <Avatar name={n || '?'} size={24} ring={col.tint} />
-              </View>
-            ))}
-          </View>
-        ) : null}
+      accessibilityLabel={`${collection.name}, ${folderMeta(count, subfolders)}`}
+      style={[{ width, borderRadius: radius.xl, backgroundColor: c.surface }, shadow('card')]}>
+      <FolderCover collection={collection} images={images} width={width} height={coverH} />
+      {/* emoji badge overlaps the cover's bottom edge (the cover already shows it when there are no pictures) */}
+      <View style={{ position: 'absolute', top: coverH - 22, start: space.md, opacity: images.length ? 1 : 0 }}>
+        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: col.tint, borderWidth: 3, borderColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 20 }}>{collection.emoji}</Text>
+        </View>
       </View>
-      <View>
+      {members.length > 1 ? (
+        <View style={{ position: 'absolute', top: space.sm, end: space.sm, flexDirection: 'row' }}>
+          {members.slice(0, 3).map((n, i) => (
+            <View key={i} style={{ marginStart: i ? -10 : 0 }}>
+              <Avatar name={n || '?'} size={24} ring={c.surface} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View style={{ paddingHorizontal: space.md, paddingTop: space.xl, paddingBottom: space.md }}>
         <Txt v="headline" numberOfLines={1}>
           {collection.name}
         </Txt>
-        <Txt v="footnote" color={c.textSecondary}>
-          {countItems(count)}
+        <Txt v="footnote" color={c.textSecondary} numberOfLines={1}>
+          {folderMeta(count, subfolders)}
         </Txt>
+      </View>
+      <View style={{ position: 'absolute', bottom: 0, start: 0, end: 0, height: 4, backgroundColor: col.solid, borderBottomStartRadius: radius.xl, borderBottomEndRadius: radius.xl }} />
+    </Press>
+  );
+}
+
+/** List-view row for a folder. */
+export function CollectionRow({
+  collection,
+  count,
+  subfolders = 0,
+  images = [],
+  members,
+  onPress,
+  onLongPress,
+}: {
+  collection: Collection;
+  count: number;
+  subfolders?: number;
+  images?: string[];
+  members: string[];
+  onPress: () => void;
+  onLongPress?: () => void;
+}) {
+  const { c } = useTheme();
+  return (
+    <Press onPress={onPress} onLongPress={onLongPress} delayLongPress={350} scale={0.98}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm }}>
+        <View style={{ borderRadius: radius.md, overflow: 'hidden' }}>
+          <FolderCover collection={collection} images={images} width={64} height={64} rounded={radius.md} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt v="headline" numberOfLines={1}>
+            {collection.emoji} {collection.name}
+          </Txt>
+          <Txt v="footnote" color={c.textSecondary} numberOfLines={1}>
+            {folderMeta(count, subfolders)}
+            {members.length > 1 ? ` · ${t('collection.members', { members: members.length })}` : ''}
+          </Txt>
+        </View>
+        <Icon name="chevron.forward" size={14} color={c.textTertiary} />
       </View>
     </Press>
   );
 }
 
-export function NewCollectionTile({ width, onPress }: { width: number; onPress: () => void }) {
+export function NewCollectionTile({ width, onPress, label }: { width: number; onPress: () => void; label?: string }) {
   const { c } = useTheme();
   return (
     <Press
       onPress={onPress}
       style={{
         width,
-        height: width * 0.92,
+        height: width * 0.62 + 76,
         borderRadius: radius.xl,
         borderWidth: 2,
         borderStyle: 'dashed',
@@ -277,7 +363,7 @@ export function NewCollectionTile({ width, onPress }: { width: number; onPress: 
       }}>
       <Icon name="plus" size={26} color={c.textSecondary} />
       <Txt v="callout" color={c.textSecondary}>
-        {t('home.newCollection')}
+        {label ?? t('home.newCollection')}
       </Txt>
     </Press>
   );

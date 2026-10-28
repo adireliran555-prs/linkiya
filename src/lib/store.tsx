@@ -21,12 +21,24 @@ type Store = Data & {
   refresh: () => Promise<void>;
   collectionById: (id: string) => Collection | undefined;
   itemsOf: (collectionId: string) => Item[];
+  /** Items of a folder and all its subfolders. */
+  itemsDeep: (collectionId: string) => Item[];
+  /** Direct subfolders (that the user can see). */
+  childrenOf: (collectionId: string) => Collection[];
+  /** Folders shown on the home screen: no parent, or a parent the user can't see. */
+  topLevel: Collection[];
+  /** Ids of a folder and all its descendants. */
+  descendantIds: (collectionId: string) => Set<string>;
+  /** Root → … → folder. */
+  pathOf: (collectionId: string) => Collection[];
+  openCounts: Record<string, number>;
+  markOpened: (collectionId: string) => void;
   membersOf: (collectionId: string) => (Member & { profile?: Profile })[];
   myRole: (collectionId: string) => Member['role'] | null;
   profileName: (uid: string | null) => string;
   lastUsedCollection: string | null;
-  createCollection: (c: { name: string; emoji: string; color: string; source_chat?: string | null }) => Promise<Collection>;
-  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'emoji' | 'color' | 'source_chat'>>) => Promise<void>;
+  createCollection: (c: { name: string; emoji: string; color: string; source_chat?: string | null; parent_id?: string | null }) => Promise<Collection>;
+  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'emoji' | 'color' | 'source_chat' | 'parent_id'>>) => Promise<void>;
   /** Collection previously imported from this WhatsApp group (by chat name). */
   collectionForChat: (chatName: string) => Collection | undefined;
   deleteCollection: (id: string) => Promise<void>;
@@ -66,6 +78,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [data, setData] = useState<Data>(EMPTY);
   const [lastUsedCollection, setLastUsed] = useState<string | null>(null);
+  const [openCounts, setOpenCounts] = useState<Record<string, number>>({});
   const [clubs, setClubs] = useState<Club[]>([]);
   const [myClubs, setMyClubs] = useState<Set<string>>(new Set());
   const uid = session?.user.id ?? null;
@@ -78,6 +91,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     AsyncStorage.getItem('linkiya.lastCollection').then(setLastUsed).catch(() => {});
+    AsyncStorage.getItem('linkiya.openCounts').then((v) => v && setOpenCounts(JSON.parse(v))).catch(() => {});
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -230,6 +244,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const store = useMemo<Store>(() => {
+    const byId = new Map(data.collections.map((c) => [c.id, c]));
+    // Folder → parent → … (stops at a parent the user can't see; depth-capped against bad data).
+    const chain = (cid: string) => {
+      const out: Collection[] = [];
+      let c = byId.get(cid);
+      while (c && out.length < 10) {
+        out.push(c);
+        c = c.parent_id ? byId.get(c.parent_id) : undefined;
+      }
+      return out;
+    };
+    const descendantIds = (cid: string) => {
+      const ids = new Set([cid]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const c of data.collections) if (c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)) (ids.add(c.id), (grew = true));
+      }
+      return ids;
+    };
     const me = data.profiles.find((p) => p.id === uid) ?? (uid ? { id: uid, email: session?.user.email ?? null, display_name: (session?.user.user_metadata?.display_name as string) ?? '' } : null);
     const touchCollection = (id: string) =>
       setData((d) => ({
@@ -251,12 +285,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return n ? data.collections.find((c) => c.source_chat === n && data.members.some((m) => m.collection_id === c.id && m.user_id === uid && m.role !== 'viewer')) : undefined;
       },
       itemsOf: (cid) => data.items.filter((i) => i.collection_id === cid),
-      membersOf: (cid) =>
-        data.members
-          .filter((m) => m.collection_id === cid)
+      itemsDeep: (cid) => {
+        const ids = descendantIds(cid);
+        return data.items.filter((i) => ids.has(i.collection_id));
+      },
+      childrenOf: (cid) => data.collections.filter((c) => c.parent_id === cid),
+      topLevel: data.collections.filter((c) => !c.parent_id || !byId.has(c.parent_id)),
+      descendantIds,
+      pathOf: (cid) => chain(cid).reverse(),
+      openCounts,
+      markOpened: (cid) =>
+        setOpenCounts((o) => {
+          const n = { ...o, [cid]: (o[cid] ?? 0) + 1 };
+          AsyncStorage.setItem('linkiya.openCounts', JSON.stringify(n)).catch(() => {});
+          return n;
+        }),
+      // Members of a folder include those of its ancestors (access is inherited); closest wins.
+      membersOf: (cid) => {
+        const seen = new Map<string, Member>();
+        for (const c of chain(cid)) for (const m of data.members) if (m.collection_id === c.id && !seen.has(m.user_id)) seen.set(m.user_id, m);
+        return [...seen.values()]
           .map((m) => ({ ...m, profile: data.profiles.find((p) => p.id === m.user_id) }))
-          .sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joined_at.localeCompare(b.joined_at))),
-      myRole: (cid) => data.members.find((m) => m.collection_id === cid && m.user_id === uid)?.role ?? null,
+          .sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.joined_at.localeCompare(b.joined_at)));
+      },
+      myRole: (cid) => {
+        for (const c of chain(cid)) {
+          const m = data.members.find((x) => x.collection_id === c.id && x.user_id === uid);
+          if (m) return m.role;
+        }
+        return null;
+      },
       profileName: (id) => data.profiles.find((p) => p.id === id)?.display_name || '',
 
       async createCollection(c) {
@@ -279,24 +337,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
       async deleteCollection(id) {
+        const gone = descendantIds(id); // subfolders are deleted with it (on delete cascade)
         const { error } = await supabase.from('collections').delete().eq('id', id);
         if (error) throw error;
         setData((d) => ({
           ...d,
-          collections: d.collections.filter((c) => c.id !== id),
-          items: d.items.filter((i) => i.collection_id !== id),
-          members: d.members.filter((m) => m.collection_id !== id),
+          collections: d.collections.filter((c) => !gone.has(c.id)),
+          items: d.items.filter((i) => !gone.has(i.collection_id)),
+          members: d.members.filter((m) => !gone.has(m.collection_id)),
         }));
       },
       async leaveCollection(id) {
         const { error } = await supabase.from('collection_members').delete().eq('collection_id', id).eq('user_id', uid!);
         if (error) throw error;
-        setData((d) => ({
-          ...d,
-          collections: d.collections.filter((c) => c.id !== id),
-          items: d.items.filter((i) => i.collection_id !== id),
-          members: d.members.filter((m) => m.collection_id !== id),
-        }));
+        // Subfolders were visible through this membership; refetch to see what's still shared directly.
+        await fetchAll();
       },
       async removeMember(cid, userId) {
         const { error } = await supabase.from('collection_members').delete().eq('collection_id', cid).eq('user_id', userId);
@@ -442,7 +497,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut();
       },
     };
-  }, [data, session, ready, loaded, uid, lastUsedCollection, clubs, myClubs, fetchAll, upsertLocal, runEnrich, rememberCollection]);
+  }, [data, session, ready, loaded, uid, lastUsedCollection, openCounts, clubs, myClubs, fetchAll, upsertLocal, runEnrich, rememberCollection]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
