@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { useStoreDeals, type StoreDeals } from '@/lib/deals';
@@ -195,10 +195,37 @@ export function DealsPanel({ deals, initialPrice, initialChannel = 'online' }: {
 }
 
 /** Compact section for an item: shown only when the link's shop is known. */
-export function ItemDeals({ domain, text, price }: { domain: string | null; text: string | null; price: number | null | undefined }) {
+export function ItemDeals({ domain, text, price, storeHint }: { domain: string | null; text: string | null; price: number | null | undefined; storeHint?: string | null }) {
   const { c } = useTheme();
-  const deals = useStoreDeals({ domain, text });
-  if (deals.loading || !deals.store || (!deals.benefits.length && !deals.coupons.length)) return null;
+  // Refetch after returning from "add a benefit".
+  const [reload, setReload] = useState(0);
+  useFocusEffect(useCallback(() => setReload((r) => r + 1), []));
+  const deals = useStoreDeals({ domain, text, reload });
+  if (deals.loading) return null;
+  if (!deals.store || (!deals.benefits.length && !deals.coupons.length)) {
+    // Unknown store (or nothing yet): say so, and offer search / adding a benefit she knows.
+    const name = deals.store?.name_he || storeHint || domain || '';
+    return (
+      <View style={{ marginTop: space.xl, padding: space.lg, borderRadius: radius.lg, backgroundColor: c.surfaceAlt, gap: space.sm }}>
+        <Txt v="headline">💰 {t('deals.noneTitle')}</Txt>
+        <Txt v="footnote" color={c.textSecondary}>
+          {t('deals.noneForStore', { store: ltr(name) })}
+        </Txt>
+        <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs, flexWrap: 'wrap' }}>
+          <Chip label={t('deals.searchStore')} onPress={() => router.push({ pathname: '/stores', params: { q: storeHint || '' } })} />
+          <Chip
+            label={`＋ ${t('userBenefit.title')}`}
+            onPress={() =>
+              router.push({
+                pathname: '/benefit-new',
+                params: deals.store ? { store: deals.store.id, storeName: deals.store.name_he, domain: domain ?? '' } : { storeName: storeHint || '', domain: domain ?? '' },
+              })
+            }
+          />
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={{ marginTop: space.xl, gap: space.md }}>
       <Pressable onPress={() => router.push({ pathname: '/store/[id]', params: { id: deals.store!.id } })} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

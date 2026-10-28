@@ -90,16 +90,20 @@ export async function resolveStores(inputs) {
       out.push(known ? resolveStore(inp) : Promise.resolve(null));
       continue;
     }
-    const key = names[0];
-    if (!pending.has(key)) pending.set(key, { name_he: inp.name_he || inp.name_en, name_en: inp.name_en || null, aliases: names, domains: dom ? [dom] : [] });
+    // Same website in one batch → one store (several branches/sources share a site).
+    const key = dom ? `dom:${dom}` : names[0];
+    const prev = pending.get(key);
+    if (!prev) pending.set(key, { name_he: inp.name_he || inp.name_en, name_en: inp.name_en || null, aliases: names, domains: dom ? [dom] : [] });
+    else prev.aliases = [...new Set([...prev.aliases, ...names])];
     out.push(key);
   }
   if (pending.size) {
     const created = await db('stores', { method: 'POST', prefer: 'return=representation', body: [...pending.values()] });
-    for (const c of created) {
+    const keys = [...pending.keys()];
+    created.forEach((c, i) => {
       stores.push(c);
-      pending.set(c.aliases[0], c);
-    }
+      pending.set(keys[i], c);
+    });
   }
   return Promise.all(out.map((x) => (typeof x === 'string' ? pending.get(x) : x)));
 }

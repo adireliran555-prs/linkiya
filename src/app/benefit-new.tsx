@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { space, useTheme } from '@/lib/theme';
 
 export default function NewBenefit() {
-  const params = useLocalSearchParams<{ store?: string; storeName?: string }>();
+  const params = useLocalSearchParams<{ store?: string; storeName?: string; domain?: string }>();
   const { c } = useTheme();
   const { clubs, myClubs } = useStore();
   const toast = useToast();
@@ -45,6 +45,7 @@ export default function NewBenefit() {
       p_pay_with: payWith,
       p_no_stacking: noStack,
       p_note: note.trim() || null,
+      p_domain: params.domain || null,
     });
     setSaving(false);
     if (error) {

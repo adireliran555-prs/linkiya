@@ -188,7 +188,7 @@ export default function ItemScreen() {
           </View>
 
           {item.kind === 'link' || item.coupon_store ? (
-            <ItemDeals domain={item.domain} text={[item.coupon_store, item.site_name, item.title].filter(Boolean).join(' ')} price={item.price} />
+            <ItemDeals domain={item.domain} text={[item.coupon_store, item.site_name, item.title].filter(Boolean).join(' ')} price={item.price} storeHint={item.coupon_store || item.site_name} />
           ) : null}
 
           {col && cc ? (
