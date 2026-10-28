@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
@@ -211,35 +212,29 @@ export function CouponCard({ item, collection, onPress, onLongPress }: { item: I
   );
 }
 
-/** Up to 3 of the folder's newest link pictures as a mosaic; falls back to the emoji on its tint. */
-export function FolderCover({ collection, images, width, height, rounded = radius.xl }: { collection: Collection; images: string[]; width: number; height: number; rounded?: number }) {
+/** Folder icon: the folder's emoji on a soft gradient in its color. */
+export function FolderCover({ collection, width, height, rounded = radius.xl }: { collection: Collection; images?: string[]; width: number; height: number; rounded?: number }) {
   const { isDark } = useTheme();
   const col = collectionColors(collection.color, isDark);
-  const pics = images.slice(0, 3);
-  const gap = 2;
-  const box = { width, height, borderTopStartRadius: rounded, borderTopEndRadius: rounded, overflow: 'hidden' as const, backgroundColor: col.tint };
-  if (!pics.length) {
-    return (
-      <View style={[box, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Text style={{ fontSize: Math.min(width, height) * 0.42 }}>{collection.emoji}</Text>
-      </View>
-    );
-  }
-  const img = (uri: string, w: number, h: number) => <Image key={uri} source={{ uri }} style={{ width: w, height: h, backgroundColor: col.tint }} contentFit="cover" transition={200} />;
+  const size = Math.min(width, height);
   return (
-    <View style={[box, { flexDirection: 'row', gap }]}>
-      {pics.length === 1
-        ? img(pics[0], width, height)
-        : pics.length === 2
-          ? [img(pics[0], (width - gap) / 2, height), img(pics[1], (width - gap) / 2, height)]
-          : [
-              img(pics[0], (width * 2) / 3 - gap / 2, height),
-              <View key="side" style={{ gap }}>
-                {img(pics[1], width / 3 - gap / 2, (height - gap) / 2)}
-                {img(pics[2], width / 3 - gap / 2, (height - gap) / 2)}
-              </View>,
-            ]}
-    </View>
+    <LinearGradient
+      colors={[col.tint, col.solid + (isDark ? '55' : '40')]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ width, height, borderTopStartRadius: rounded, borderTopEndRadius: rounded, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.62,
+          height: size * 0.62,
+          borderRadius: size * 0.2,
+          backgroundColor: isDark ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.55)',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Text style={{ fontSize: size * 0.36 }}>{collection.emoji}</Text>
+      </View>
+    </LinearGradient>
   );
 }
 
@@ -277,12 +272,6 @@ export function CollectionTile({
       accessibilityLabel={`${collection.name}, ${folderMeta(count, subfolders)}`}
       style={[{ width, borderRadius: radius.xl, backgroundColor: c.surface }, shadow('card')]}>
       <FolderCover collection={collection} images={images} width={width} height={coverH} />
-      {/* emoji badge overlaps the cover's bottom edge (the cover already shows it when there are no pictures) */}
-      <View style={{ position: 'absolute', top: coverH - 22, start: space.md, opacity: images.length ? 1 : 0 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: col.tint, borderWidth: 3, borderColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 20 }}>{collection.emoji}</Text>
-        </View>
-      </View>
       {members.length > 1 ? (
         <View style={{ position: 'absolute', top: space.sm, end: space.sm, flexDirection: 'row' }}>
           {members.slice(0, 3).map((n, i) => (
@@ -292,7 +281,7 @@ export function CollectionTile({
           ))}
         </View>
       ) : null}
-      <View style={{ paddingHorizontal: space.md, paddingTop: space.xl, paddingBottom: space.md }}>
+      <View style={{ paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.md }}>
         <Txt v="headline" numberOfLines={1}>
           {collection.name}
         </Txt>
@@ -332,7 +321,7 @@ export function CollectionRow({
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt v="headline" numberOfLines={1}>
-            {collection.emoji} {collection.name}
+            {collection.name}
           </Txt>
           <Txt v="footnote" color={c.textSecondary} numberOfLines={1}>
             {folderMeta(count, subfolders)}

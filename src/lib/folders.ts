@@ -7,20 +7,16 @@ import type { Collection, Item } from './supabase';
 export type FolderSort = 'recent' | 'usage' | 'name' | 'count';
 export type FolderView = 'grid' | 'list';
 
-export type FolderStats = { count: number; subfolders: number; images: string[]; lastActivity: string };
+export type FolderStats = { count: number; subfolders: number; lastActivity: string };
 
-/** Counts, cover pictures and last activity for every visible folder (includes subfolder contents). */
+/** Counts and last activity for every visible folder (includes subfolder contents). */
 export function folderStats(store: ReturnType<typeof useStore>): Map<string, FolderStats> {
   const out = new Map<string, FolderStats>();
   for (const col of store.collections) {
     const deep: Item[] = store.itemsDeep(col.id);
-    // Items are already newest-first; prefer pinned pictures for the cover.
-    const withImg = deep.filter((i) => i.image_url && i.kind === 'link');
-    const images = [...withImg.filter((i) => i.pinned), ...withImg.filter((i) => !i.pinned)].map((i) => i.image_url!);
     out.set(col.id, {
       count: deep.length,
       subfolders: store.childrenOf(col.id).length,
-      images: [...new Set(images)].slice(0, 3),
       lastActivity: [deep[0]?.created_at, col.updated_at].filter(Boolean).sort().pop() ?? col.created_at,
     });
   }

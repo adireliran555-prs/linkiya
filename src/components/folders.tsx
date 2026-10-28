@@ -96,7 +96,6 @@ export function FoldersSection({ folders, prefsKey, title, parent, canCreate = t
                 collection={col}
                 count={st?.count ?? 0}
                 subfolders={st?.subfolders ?? 0}
-                images={st?.images}
                 members={members(col.id)}
                 width={tileW}
                 onPress={() => open(col)}
@@ -116,7 +115,6 @@ export function FoldersSection({ folders, prefsKey, title, parent, canCreate = t
                 collection={col}
                 count={st?.count ?? 0}
                 subfolders={st?.subfolders ?? 0}
-                images={st?.images}
                 members={members(col.id)}
                 onPress={() => open(col)}
                 onLongPress={() => menu(col)}
