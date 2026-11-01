@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CodePill, ExpiryBadge, ItemThumb } from '@/components/cards';
 import { ItemDeals } from '@/components/deals';
+import { fetchPrice } from '@/lib/unfurl';
 import { confirm, shareItem, useItemActions } from '@/components/item-actions';
 import { useToast } from '@/components/toast';
 import { SheetKAV, Button, Icon, Input, Label, ModalHeader, Press, Txt, ltrText } from '@/components/ui';
@@ -65,6 +66,18 @@ export default function ItemScreen() {
   };
   // Save whatever is pending when the sheet closes.
   useEffect(() => () => flushRef.current(), []);
+
+  // Links saved before prices were read (or read wrong) get their price on first open.
+  const priceTried = useRef(false);
+  useEffect(() => {
+    if (!item || priceTried.current || item.kind !== 'link' || !item.url) return;
+    if (item.price != null && item.price > 1) return;
+    priceTried.current = true;
+    fetchPrice(item.url).then((p) => {
+      if (p.price) store.updateItem(item.id, { price: p.price, currency: p.currency ?? 'ILS' }).catch(() => {});
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.id]);
 
   if (!item) {
     return (

@@ -1,4 +1,5 @@
 import { platformOf } from './links';
+import { extractPrice } from './price';
 import { supabase } from './supabase';
 
 export type LinkMeta = { title?: string; description?: string; image?: string; site_name?: string; url?: string; domain?: string; price?: number; currency?: string };
@@ -8,22 +9,6 @@ export type LinkMeta = { title?: string; description?: string; image?: string; s
 const CRAWLER_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
 const BROWSER_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-
-function extractPrice(html: string): { price?: number; currency?: string } {
-  const num = (s?: string) => {
-    if (!s) return undefined;
-    const n = Number(s.replace(/[^\d.,]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.'));
-    return Number.isFinite(n) && n > 0 && n < 1_000_000 ? n : undefined;
-  };
-  let price = num(metaTag(html, ['product:price:amount', 'og:price:amount']));
-  let currency = metaTag(html, ['product:price:currency', 'og:price:currency']);
-  if (!price) {
-    const m = html.match(/"price"\s*:\s*"?([\d.,]+)"?/) ?? html.match(/itemprop=["']price["'][^>]*content=["']([\d.,]+)/i);
-    price = num(m?.[1]);
-    currency ??= html.match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/)?.[1];
-  }
-  return price ? { price, currency: currency ?? 'ILS' } : {};
-}
 
 function decode(s: string) {
   return s
@@ -66,15 +51,23 @@ async function scrapeOnDevice(url: string): Promise<LinkMeta | null> {
       description: metaTag(html, ['og:description', 'description']),
       image: metaTag(html, ['og:image', 'twitter:image']),
       site_name: metaTag(html, ['og:site_name']),
-      ...extractPrice(html),
+      ...extractPrice(html, metaTag),
     };
     if (platformOf(url) === 'instagram') meta = tidyInstagram(meta);
-    return meta.title || meta.image ? meta : null;
+    return meta.title || meta.image || meta.price ? meta : null;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Just the product price, for links saved before prices were read (or read wrong). */
+export async function fetchPrice(url: string): Promise<{ price?: number; currency?: string }> {
+  const p = platformOf(url);
+  if (p !== 'web') return {};
+  const meta = await scrapeOnDevice(url);
+  return meta?.price ? { price: meta.price, currency: meta.currency } : {};
 }
 
 /** Fetch a preview without saving (for the save screen). */

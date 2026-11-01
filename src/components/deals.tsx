@@ -104,6 +104,12 @@ export function DealsPanel({ deals, initialPrice, initialChannel = 'online' }: {
   const { c } = useTheme();
   const { clubs, myClubs } = useStore();
   const [priceText, setPriceText] = useState(initialPrice ? String(initialPrice) : '');
+  // The price may arrive after opening (read from the page in the background) — fill it if still empty.
+  const [seenPrice, setSeenPrice] = useState(initialPrice);
+  if (initialPrice !== seenPrice) {
+    setSeenPrice(initialPrice);
+    if (!priceText && initialPrice) setPriceText(String(initialPrice));
+  }
   const [channel, setChannel] = useState<Channel>(initialChannel);
   const price = Number(priceText.replace(/[^\d.]/g, '')) || 0;
   const byClub = useMemo(() => new Map(clubs.map((x) => [x.slug, x])), [clubs]);
