@@ -195,12 +195,12 @@ export function DealsPanel({ deals, initialPrice, initialChannel = 'online' }: {
 }
 
 /** Compact section for an item: shown only when the link's shop is known. */
-export function ItemDeals({ domain, text, price, storeHint }: { domain: string | null; text: string | null; price: number | null | undefined; storeHint?: string | null }) {
+export function ItemDeals({ domain, url, text, price, storeHint }: { domain: string | null; url?: string | null; text: string | null; price: number | null | undefined; storeHint?: string | null }) {
   const { c } = useTheme();
   // Refetch after returning from "add a benefit".
   const [reload, setReload] = useState(0);
   useFocusEffect(useCallback(() => setReload((r) => r + 1), []));
-  const deals = useStoreDeals({ domain, text, reload });
+  const deals = useStoreDeals({ domain, url, text, reload });
   if (deals.loading) return null;
   if (!deals.store || (!deals.benefits.length && !deals.coupons.length)) {
     // Unknown store (or nothing yet): say so, and offer search / adding a benefit she knows.

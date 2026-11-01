@@ -20,8 +20,13 @@ export const CLUB_TYPE_LABEL: Record<Club['type'], string> = {
 };
 
 /** Stores matching a link — usually one; several when the same brand exists under a few names. */
-export async function findStores(domain: string | null | undefined, text?: string | null): Promise<Store[]> {
-  const { data } = await supabase.rpc('match_store', { p_domain: domain ?? '', p_text: text ? normalize(text) : null });
+export async function findStores(domain: string | null | undefined, text?: string | null, url?: string | null): Promise<Store[]> {
+  // The path matters when a chain lives inside a sister brand's site (ace.co.il/autodepot).
+  let path: string | null = null;
+  try {
+    path = url ? new URL(url).pathname : null;
+  } catch {}
+  const { data } = await supabase.rpc('match_store', { p_domain: domain ?? '', p_text: text ? normalize(text) : null, p_path: path });
   return (data as Store[] | null) ?? [];
 }
 
@@ -95,12 +100,12 @@ export type StoreDeals = {
 };
 
 /** Everything needed to show deals for one store. Pass a store id, or a link to match. */
-export function useStoreDeals(input: { storeId?: string; domain?: string | null; text?: string | null; reload?: number }): StoreDeals {
+export function useStoreDeals(input: { storeId?: string; domain?: string | null; url?: string | null; text?: string | null; reload?: number }): StoreDeals {
   const { clubs, myClubs, items } = useStore();
   const [store, setStore] = useState<Store | null>(null);
   const [benefits, setBenefits] = useState<Benefit[]>([]);
   const [loading, setLoading] = useState(true);
-  const key = `${input.storeId ?? ''}|${input.domain ?? ''}|${input.text ?? ''}|${input.reload ?? 0}`;
+  const key = `${input.storeId ?? ''}|${input.domain ?? ''}|${input.url ?? ''}|${input.text ?? ''}|${input.reload ?? 0}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -110,7 +115,7 @@ export function useStoreDeals(input: { storeId?: string; domain?: string | null;
       if (input.storeId) {
         const one = (await supabase.from('stores').select('*').eq('id', input.storeId).maybeSingle()).data as Store | null;
         matches = one ? [one] : [];
-      } else matches = await findStores(input.domain, input.text);
+      } else matches = await findStores(input.domain, input.text, input.url);
       const s = matches[0] ?? null;
       let bs: Benefit[] = [];
       if (matches.length) {

@@ -77,15 +77,32 @@ async function loadStores() {
   return storeCache;
 }
 
+// Sister chains often share one site (Autodepot lives on ace.co.il). A store found by website is
+// only the same store when the names also share a distinctive word; otherwise match by name.
+function namesOverlap(names, store) {
+  const words = (arr) => new Set(arr.flatMap((n) => norm(n).split(' ')).filter((w) => w.length >= 3));
+  const a = words(names);
+  const b = words([store.name_he, store.name_en ?? '', ...(store.aliases ?? [])]);
+  for (const w of a) if (b.has(w)) return true;
+  return false;
+}
+
 /** Resolve many stores at once; new ones are inserted in a single request. */
 export async function resolveStores(inputs) {
   const stores = await loadStores();
   const out = [];
   const pending = new Map(); // alias → new store row
-  for (const inp of inputs) {
+  for (let inp of inputs) {
     const names = [inp.name_he, inp.name_en].map(norm).filter((n) => n.length >= 2);
-    const dom = inp.domain ? domainOf(inp.domain.startsWith('http') ? inp.domain : `https://${inp.domain}`) : null;
-    const known = (dom && stores.find((x) => x.domains.includes(dom))) || stores.find((x) => names.some((n) => x.aliases.includes(n)));
+    let dom = inp.domain ? domainOf(inp.domain.startsWith('http') ? inp.domain : `https://${inp.domain}`) : null;
+    let byDom = dom && stores.find((x) => x.domains.includes(dom));
+    // Shared sister-brand site: keep the stores apart and don't give this one that site.
+    if (byDom && names.length && !namesOverlap(names, byDom)) {
+      byDom = null;
+      dom = null;
+      inp = { ...inp, domain: null };
+    }
+    const known = byDom || stores.find((x) => names.some((n) => x.aliases.includes(n)));
     if (known || !names.length) {
       out.push(known ? resolveStore(inp) : Promise.resolve(null));
       continue;
@@ -112,8 +129,13 @@ export async function resolveStores(inputs) {
 export async function resolveStore({ name_he, name_en, domain }) {
   const stores = await loadStores();
   const names = [name_he, name_en].map(norm).filter((n) => n.length >= 2);
-  const dom = domain ? domainOf(domain.startsWith('http') ? domain : `https://${domain}`) : null;
-  let s = (dom && stores.find((x) => x.domains.includes(dom))) || stores.find((x) => names.some((n) => x.aliases.includes(n)));
+  let dom = domain ? domainOf(domain.startsWith('http') ? domain : `https://${domain}`) : null;
+  let byDom = dom && stores.find((x) => x.domains.includes(dom));
+  if (byDom && names.length && !namesOverlap(names, byDom)) {
+    byDom = null;
+    dom = null; // sister brand's shared site — don't attach it here
+  }
+  let s = byDom || stores.find((x) => names.some((n) => x.aliases.includes(n)));
   if (s) {
     const aliases = [...new Set([...s.aliases, ...names])];
     const domains = [...new Set([...s.domains, ...(dom ? [dom] : [])])];
