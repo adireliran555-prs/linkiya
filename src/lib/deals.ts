@@ -76,8 +76,9 @@ export function couponsForStore(items: Item[], store: Store): Item[] {
 export function couponOffer(i: Item): Offer {
   const d = `${i.description ?? ''} ${i.note ?? ''}`;
   const pct = d.match(/(\d{1,2})\s*%/);
-  const nis = d.match(/(\d{2,4})\s*(?:₪|ש["״]?ח|שקל)/);
   const min = d.match(/(?:מעל|בקנייה של|מינימום)\s*(\d{2,5})/);
+  // "משלוח חינם מעל 199 ₪" — the 199 is a minimum purchase, not a discount.
+  const nis = d.replace(/(?:מעל|בקנייה של|מינימום)\s*\d{2,5}\s*(?:₪|ש["״]?ח|שקל)?/g, ' ').match(/(\d{2,4})\s*(?:₪|ש["״]?ח|שקל)/);
   return {
     id: i.id,
     source: 'coupon',
@@ -110,7 +111,6 @@ export function useStoreDeals(input: { storeId?: string; domain?: string | null;
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      setLoading(true);
       let matches: Store[] = [];
       if (input.storeId) {
         const one = (await supabase.from('stores').select('*').eq('id', input.storeId).maybeSingle()).data as Store | null;

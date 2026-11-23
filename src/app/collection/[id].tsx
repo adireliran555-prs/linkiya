@@ -10,7 +10,7 @@ import { Avatar, Button, EmojiCircle, EmptyState, Icon, Press, Txt } from '@/com
 import { itemType, normalize } from '@/lib/format';
 import type { ItemType } from '@/lib/links';
 import { useStore } from '@/lib/store';
-import { countItems, t } from '@/lib/strings';
+import { countItems, t, tn } from '@/lib/strings';
 import type { Item } from '@/lib/supabase';
 import { collectionColors, radius, space, type as typo, useTheme } from '@/lib/theme';
 
@@ -61,14 +61,19 @@ export default function CollectionScreen() {
   const members = store.membersOf(id);
 
   if (!col) {
-    return <EmptyState emoji="🤷" title={t('error.generic.title')} />;
+    return (
+      <EmptyState emoji="🤷" title={t('collection.notFound')} body={t('collection.notFound.body')}>
+        <Button kind="secondary" title={t('tab.home')} onPress={() => router.dismissTo('/')} />
+      </EmptyState>
+    );
   }
   const cc = collectionColors(col.color, isDark);
   const cardW = (Math.min(width, 600) - space.lg * 2 - space.md) / 2;
 
   const header = (
     <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
-      {path.length > 1 ? (
+      {path.length > 1 || !router.canGoBack() ? (
+        // Also shown when opened straight from a link (invite / import), where there is no back button.
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center', paddingBottom: space.sm }}>
           <Pressable onPress={() => router.dismissTo('/')} hitSlop={6}>
             <Txt v="footnote" color={c.primary}>
@@ -97,7 +102,7 @@ export default function CollectionScreen() {
           </Txt>
           <Txt v="footnote" color={c.textSecondary}>
             {countItems(deep.length)}
-            {children.length ? ` · ${t('folder.subCount', { n: children.length })}` : ''}
+            {children.length ? ` · ${tn('folder.subCount', children.length)}` : ''}
             {members.length > 1 ? ` · ${t('collection.members', { members: members.length })}` : ''}
           </Txt>
         </View>

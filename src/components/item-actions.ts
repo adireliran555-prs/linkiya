@@ -72,11 +72,19 @@ export function useItemActions() {
   };
 
   const move = (item: Item) => {
-    const others = store.collections.filter((c) => c.id !== item.collection_id && store.myRole(c.id) !== 'viewer');
+    // Nested folders show their full path, so two folders with the same name can be told apart.
+    const others = store.collections
+      .filter((c) => c.id !== item.collection_id && store.myRole(c.id) !== 'viewer')
+      .map((c) => ({ c, path: store.pathOf(c.id).map((p) => p.name).join(' › ') }))
+      .sort((a, b) => a.path.localeCompare(b.path, 'he'));
+    if (!others.length) {
+      toast(t('item.moveNone'));
+      return;
+    }
     showMenu(
       t('item.moveTo'),
-      others.map((c) => ({
-        label: `${c.emoji} ${c.name}`,
+      others.map(({ c, path }) => ({
+        label: `${c.emoji} ${path}`,
         run: async () => {
           try {
             await store.updateItem(item.id, { collection_id: c.id });
@@ -90,16 +98,18 @@ export function useItemActions() {
   };
 
   const copyLink = async (item: Item) => {
-    await Clipboard.setStringAsync(item.kind === 'coupon' ? item.coupon_code ?? '' : item.url ?? item.note ?? '');
+    const text = item.kind === 'coupon' ? item.coupon_code : item.kind === 'note' ? item.note : item.url ?? item.note;
+    if (!text) return;
+    await Clipboard.setStringAsync(text);
     haptic.light();
-    toast(item.kind === 'coupon' ? t('toast.codeCopied') : t('toast.linkCopied'));
+    toast(item.kind === 'coupon' ? t('toast.codeCopied') : item.kind === 'note' || !item.url ? t('toast.copied') : t('toast.linkCopied'));
   };
 
   const menu = (item: Item) => {
     const canEdit = store.myRole(item.collection_id) !== 'viewer';
     const opts: Option[] = [
       { label: t('item.share'), run: () => shareItem(item) },
-      { label: t('menu.copyLink'), run: () => copyLink(item) },
+      { label: item.kind === 'coupon' ? t('menu.copyCode') : item.kind === 'note' ? t('menu.copyText') : t('menu.copyLink'), run: () => copyLink(item) },
     ];
     if (canEdit) {
       opts.push(

@@ -49,10 +49,10 @@ export function applyOffers(price: number, offers: Offer[]): { finalPrice: numbe
   for (const o of sorted) {
     let saving = 0;
     if (o.kind === 'fixed_price') saving = Math.max(0, p - (o.value ?? p));
-    else if (o.kind === 'percent') saving = (p * (o.value ?? 0)) / 100;
+    else if (o.kind === 'percent') saving = (p * Math.min(o.value ?? 0, 100)) / 100;
     else if (o.kind === 'amount') saving = Math.min(o.value ?? 0, p);
     if (o.cap != null) saving = Math.min(saving, o.cap);
-    saving = Math.round(saving * 100) / 100;
+    saving = Math.round(Math.min(saving, p) * 100) / 100;
     if (saving <= 0) return null;
     p -= saving;
     steps.push({ offer: o, saving });

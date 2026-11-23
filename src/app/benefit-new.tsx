@@ -29,7 +29,10 @@ export default function NewBenefit() {
   // Her clubs first; everything else is one tap away.
   const [showAll, setShowAll] = useState(myClubs.size === 0);
   const options = useMemo(() => (showAll ? clubs : clubs.filter((x) => myClubs.has(x.slug))), [clubs, myClubs, showAll]);
-  const num = (s: string) => Number(s.replace(/[^\d.]/g, '')) || null;
+  const num = (s: string) => {
+    const n = Number(s.replace(/[^\d.]/g, '')) || null;
+    return n && kind === 'percent' ? Math.min(n, 100) : n;
+  };
 
   const save = async () => {
     if (!club) return;

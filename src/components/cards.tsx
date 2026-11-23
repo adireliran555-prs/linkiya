@@ -6,7 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { dirOf, expiryLabel, itemTitle, itemType, relativeDate } from '@/lib/format';
 import { faviconUrl, type ItemType } from '@/lib/links';
-import { countItems, t, type StringKey } from '@/lib/strings';
+import { countItems, t, type StringKey, tn } from '@/lib/strings';
 import type { Collection, Item } from '@/lib/supabase';
 import { collectionColors, platformColors, radius, space, useTheme } from '@/lib/theme';
 import { useToast } from './toast';
@@ -239,7 +239,7 @@ export function FolderCover({ collection, width, height, rounded = radius.xl }: 
 }
 
 function folderMeta(count: number, subfolders: number) {
-  return subfolders ? `${countItems(count)} · ${t('folder.subCount', { n: subfolders })}` : countItems(count);
+  return subfolders ? `${countItems(count)} · ${tn('folder.subCount', subfolders)}` : countItems(count);
 }
 
 export function CollectionTile({

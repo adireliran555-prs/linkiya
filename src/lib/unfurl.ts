@@ -21,9 +21,10 @@ function decode(s: string) {
 
 function metaTag(html: string, keys: string[]) {
   for (const key of keys) {
-    const a = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]*content=["']([^"']*)["']`, 'i'));
-    const b = html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${key}["']`, 'i'));
-    const v = a?.[1] ?? b?.[1];
+    // The value ends at the quote that opened it, so `content="ג'ינס"` isn't cut at the apostrophe.
+    const a = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]*content=(["'])(.*?)\\1`, 'i'));
+    const b = html.match(new RegExp(`<meta[^>]+content=(["'])(.*?)\\1[^>]*(?:property|name)=["']${key}["']`, 'i'));
+    const v = a?.[2] ?? b?.[2];
     if (v) return decode(v);
   }
 }

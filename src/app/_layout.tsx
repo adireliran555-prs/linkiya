@@ -58,6 +58,9 @@ function Navigator() {
     const now = !!session;
     if (wasLoggedIn.current === null) {
       if (now) takePendingHref();
+    } else if (wasLoggedIn.current && !now) {
+      // Links opened while logged in were handled then; don't replay them for the next login.
+      takePendingHref();
     } else if (!wasLoggedIn.current && now) {
       const href = takePendingHref();
       if (href) setTimeout(() => router.push(href as never), 400);
@@ -125,9 +128,10 @@ function Navigator() {
 }
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold, Rubik_700Bold });
+  const [loaded, fontError] = useFonts({ Rubik_400Regular, Rubik_500Medium, Rubik_600SemiBold, Rubik_700Bold });
   useEffect(() => startOtaUpdates(), []);
-  if (!loaded) return null;
+  // If the fonts can't load, run with the system font rather than hang on the splash.
+  if (!loaded && !fontError) return null;
   return (
     <ShareIntentProvider options={{ disabled: shareIntentDisabled, resetOnBackground: true }}>
       <GestureHandlerRootView style={{ flex: 1 }}>

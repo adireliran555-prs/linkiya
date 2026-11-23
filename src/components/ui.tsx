@@ -264,7 +264,7 @@ export function ModalHeader({ title, onClose, right }: { title?: string; onClose
   const { c } = useTheme();
   return (
     <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm }}>
-      <View style={{ width: 72, alignItems: 'flex-start' }}>
+      <View style={{ width: 84, alignItems: 'flex-start' }}>
         {onClose ? (
           <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="סגירה" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
@@ -276,7 +276,7 @@ export function ModalHeader({ title, onClose, right }: { title?: string; onClose
       <Txt v="title2" numberOfLines={1} style={{ flex: 1 }} center>
         {title ?? ''}
       </Txt>
-      <View style={{ width: 72, alignItems: 'flex-end' }}>{right}</View>
+      <View style={{ width: 84, alignItems: 'flex-end' }}>{right}</View>
     </View>
   );
 }

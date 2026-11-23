@@ -5,6 +5,10 @@ export function setPendingHref(href: string) {
   pending = href;
 }
 
+export function peekPendingHref(): string | null {
+  return pending;
+}
+
 export function takePendingHref(): string | null {
   const h = pending;
   pending = null;

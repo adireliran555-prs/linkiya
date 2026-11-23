@@ -18,7 +18,7 @@ export default function CollectionSettings() {
   const role = store.myRole(id);
   const members = store.membersOf(id);
   const uid = store.session?.user.id;
-  const count = store.itemsOf(id).length;
+  const count = store.itemsDeep(id).length; // deleting a folder deletes its subfolders too
   const cc = collectionColors(col.color, isDark);
 
   const remove = () =>

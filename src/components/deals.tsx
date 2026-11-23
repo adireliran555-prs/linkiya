@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useStoreDeals, type StoreDeals } from '@/lib/deals';
 import { bestPlans, headline, type Channel, type Offer, type Plan } from '@/lib/optimizer';
 import { useStore } from '@/lib/store';
-import { ltr, t } from '@/lib/strings';
+import { ltr, t, tn } from '@/lib/strings';
 import type { Benefit, Club } from '@/lib/supabase';
 import { radius, space, useTheme } from '@/lib/theme';
 import { Chip, Icon, Input, Press, Txt, ltrText } from './ui';
@@ -50,7 +50,7 @@ function PlanCard({ plan, price, best, upsell }: { plan: Plan; price: number; be
             {!s.offer.owned ? ` (${t('deals.notYours')})` : ''}
           </Txt>
           <Txt v="callout" color={c.success} style={{ fontVariant: ['tabular-nums'] }}>
-            −{fmt(s.saving)}
+            {ltr(`−${fmt(s.saving)}`)}
           </Txt>
         </View>
       ))}
@@ -183,7 +183,7 @@ export function DealsPanel({ deals, initialPrice, initialChannel = 'online' }: {
       )}
       {deals.coupons.length ? (
         <Txt v="footnote" color={c.textSecondary}>
-          🏷️ {t('deals.yourCoupons', { n: deals.coupons.length })}
+          🏷️ {tn('deals.yourCoupons', deals.coupons.length)}
         </Txt>
       ) : null}
       <Press

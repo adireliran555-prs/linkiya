@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,11 +10,12 @@ import { MigrateGuide } from '@/components/migrate-guide';
 import { Button, Chip, haptic, Input, Label, ModalHeader, Txt } from '@/components/ui';
 import { platformOf, type ItemType } from '@/lib/links';
 import { useStore } from '@/lib/store';
-import { t, type StringKey } from '@/lib/strings';
+import { t, tn, type StringKey } from '@/lib/strings';
+import { supabase } from '@/lib/supabase';
 import { collectionColors, emojiChoices, paletteKeys, platformColors, radius, space, suggestStyle, useTheme, type PaletteKey } from '@/lib/theme';
 import { parseExport, type ParsedChat } from '@/lib/whatsapp';
 
-type Step = 'intro' | 'analyzing' | 'preview' | 'importing' | 'done' | 'error' | 'tooBig';
+type Step = 'intro' | 'analyzing' | 'preview' | 'importing' | 'done' | 'error' | 'saveError' | 'tooBig';
 
 export default function Import() {
   const params = useLocalSearchParams<{ file?: string; name?: string }>();
@@ -45,7 +46,7 @@ export default function Import() {
       const content = await FileSystem.readAsStringAsync(uri, { encoding: isZip ? FileSystem.EncodingType.Base64 : FileSystem.EncodingType.UTF8 });
       const parsed = await parseExport(content, fileName || uri, isZip);
       setChat(parsed);
-      const n = parsed.name || 'וואטסאפ';
+      const n = parsed.name || t('import.defaultName');
       setName(n);
       const s = suggestStyle(n);
       setStyle(s ?? { emoji: '💬', color: paletteKeys[store.collections.length % paletteKeys.length] });
@@ -59,10 +60,15 @@ export default function Import() {
     }
   };
 
+  // Wait for the folders to load first: matching this chat to a folder it was imported into before
+  // needs them, and without it the whole group would be imported again as a new folder.
+  const analyzed = useRef<string | null>(null);
   useEffect(() => {
-    if (params.file) analyze(params.file, params.name ?? '');
+    if (!params.file || !store.loaded || analyzed.current === params.file) return;
+    analyzed.current = params.file;
+    analyze(params.file, params.name ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.file]);
+  }, [params.file, store.loaded]);
 
   const pick = async () => {
     const res = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'text/plain', 'public.zip-archive', 'public.plain-text'], copyToCacheDirectory: true });
@@ -89,25 +95,42 @@ export default function Import() {
     if (!chat) return;
     setStep('importing');
     try {
-      const colId = target ?? (await store.createCollection({ name: name.trim() || 'וואטסאפ', emoji: style.emoji, color: style.color, source_chat: chat.name || null })).id;
+      // On a retry the folder (and maybe part of the items) already exists — don't create either twice.
+      const retry = !!madeCol.current;
+      const colId = target ?? madeCol.current ?? (await store.createCollection({ name: name.trim() || t('import.defaultName'), emoji: style.emoji, color: style.color, source_chat: chat.name || null })).id;
+      if (!target) madeCol.current = colId;
+      const have = new Set<string>();
+      if (retry) {
+        for (let from = 0; ; from += 1000) {
+          const { data: page, error } = await supabase.from('items').select('url,coupon_code').eq('collection_id', colId).range(from, from + 999);
+          if (error) throw error;
+          for (const r of page ?? []) have.add((r.coupon_code as string | null) ?? (r.url as string | null) ?? '');
+          if (!page || page.length < 1000) break;
+        }
+      }
       // Link this group to the collection so the next export only adds what's new.
       if (target && chat.name && store.collectionById(target)?.source_chat !== chat.name) store.updateCollection(target, { source_chat: chat.name }).catch(() => {});
       setResultCol(colId);
       const rows = [
-        ...toImport.map((l) => ({ collection_id: colId, url: l.url, note: withText && l.note ? l.note : null, source: 'whatsapp' as const, shared_at: l.date })),
-        ...couponsToImport.map((cp) => ({ collection_id: colId, kind: 'coupon' as const, coupon_code: cp.code, note: cp.note, source: 'whatsapp' as const, shared_at: cp.date })),
+        ...toImport.filter((l) => !have.has(l.url)).map((l) => ({ collection_id: colId, url: l.url, note: withText && l.note ? l.note : null, source: 'whatsapp' as const, shared_at: l.date })),
+        ...couponsToImport.filter((cp) => !have.has(cp.code)).map((cp) => ({ collection_id: colId, kind: 'coupon' as const, coupon_code: cp.code, note: cp.note, source: 'whatsapp' as const, shared_at: cp.date })),
       ];
-      if (rows.length) await store.addItems(rows, setProgress);
-      setSession((s) => ({ groups: s.groups + 1, links: s.links + rows.length }));
+      const already = total - rows.length;
+      setProgress(already);
+      if (rows.length) await store.addItems(rows, (n) => setProgress(already + n));
+      setSession((s) => ({ groups: s.groups + 1, links: s.links + total }));
+      madeCol.current = null;
       haptic.success();
       setStep('done');
     } catch {
-      setStep('error');
+      setStep('saveError');
     }
   };
 
+  const madeCol = useRef<string | null>(null);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const nextGroup = () => {
+    madeCol.current = null;
     setChat(null);
     setTarget(null);
     setResync(false);
@@ -124,7 +147,7 @@ export default function Import() {
           {session.groups ? (
             <View style={{ padding: space.md, borderRadius: radius.md, backgroundColor: c.successSoft }}>
               <Txt v="callout" color={c.success} center>
-                {t('migrate.sessionSoFar', { groups: session.groups, links: session.links })}
+                {t('migrate.sessionSoFar', { groups: tn('count.groups_other', session.groups), links: tn('count.saves_other', session.links) })}
               </Txt>
             </View>
           ) : (
@@ -176,19 +199,23 @@ export default function Import() {
                 {resync && target
                   ? total === 0
                     ? t('migrate.nothingNew')
-                    : t('migrate.newLinks', { n: toImport.length })
+                    : toImport.length
+                      ? tn('migrate.newLinks', toImport.length)
+                      : tn('import.foundCoupons', couponsToImport.length)
                   : toImport.length === 1
                     ? t('import.found_one')
-                    : t('import.found_other', { n: toImport.length })}
+                    : toImport.length || !couponsToImport.length
+                      ? t('import.found_other', { n: toImport.length })
+                      : tn('import.foundCoupons', couponsToImport.length)}
               </Txt>
               {resync && target && chat.links.length - toImport.length > 0 ? (
                 <Txt v="body" color={c.textSecondary} center>
-                  {t('migrate.alreadyHave', { n: chat.links.length - toImport.length })}
+                  {tn('migrate.alreadyHave', chat.links.length - toImport.length)}
                 </Txt>
               ) : null}
-              {couponsToImport.length ? (
+              {couponsToImport.length && toImport.length ? (
                 <Txt v="body" color={c.textSecondary} center>
-                  {t('import.coupons', { n: couponsToImport.length })}
+                  {tn('import.coupons', couponsToImport.length)}
                 </Txt>
               ) : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', marginTop: space.lg }}>
@@ -246,7 +273,7 @@ export default function Import() {
               {total === 0 && resync ? (
                 <Button kind="secondary" title={t('migrate.nextGroup')} onPress={nextGroup} />
               ) : (
-                <Button title={t('import.cta', { n: total })} onPress={run} disabled={!total || (!target && !name.trim())} />
+                <Button title={t('import.cta', { what: tn('count.saves_other', total) })} onPress={run} disabled={!total || (!target && !name.trim())} />
               )}
             </View>
           </>
@@ -272,7 +299,7 @@ export default function Import() {
             {t('import.done.title')}
           </Txt>
           <Txt v="body" color={c.textSecondary} center>
-            {t('import.done.body', { n: progress, name: (resultCol && store.collectionById(resultCol)?.name) || name })}
+            {tn('import.done.body', progress, { name: (resultCol && store.collectionById(resultCol)?.name) || name })}
           </Txt>
           <Txt v="footnote" color={c.textTertiary} center>
             {t('import.background')}
@@ -283,7 +310,7 @@ export default function Import() {
       ) : null}
 
       {step === 'tooBig' ? (
-        <View style={{ padding: space.xl, alignItems: 'center', gap: space.md }}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: space.xl, alignItems: 'center', gap: space.md }}>
           <Text style={{ fontSize: 56 }}>📦</Text>
           <Txt v="title2" center>
             {t('import.tooBig.title')}
@@ -295,8 +322,21 @@ export default function Import() {
         </View>
       ) : null}
 
+      {step === 'saveError' ? (
+        <View style={{ flex: 1, justifyContent: 'center', padding: space.xl, alignItems: 'center', gap: space.md }}>
+          <Text style={{ fontSize: 56 }}>📡</Text>
+          <Txt v="title2" center>
+            {t('import.saveError.title')}
+          </Txt>
+          <Txt v="body" color={c.textSecondary} center>
+            {t('import.saveError.body')}
+          </Txt>
+          <Button title={t('action.retry')} icon="arrow.clockwise" onPress={run} style={{ alignSelf: 'stretch', marginTop: space.lg }} />
+        </View>
+      ) : null}
+
       {step === 'error' ? (
-        <View style={{ padding: space.xl, alignItems: 'center', gap: space.md }}>
+        <View style={{ flex: 1, justifyContent: 'center', padding: space.xl, alignItems: 'center', gap: space.md }}>
           <Text style={{ fontSize: 56 }}>😕</Text>
           <Txt v="title2" center>
             {t('import.error')}

@@ -61,8 +61,17 @@ export function parseChatText(text: string, fileName = ''): ParsedChat {
   return { name: chatNameFromFile(fileName), links, coupons };
 }
 
+// Group names may contain a literal "%" ("מבצעים 50%"), which decodeURIComponent rejects.
+function safeDecode(s: string) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 export function chatNameFromFile(fileName: string): string {
-  let n = decodeURIComponent(fileName.split('/').pop() ?? '')
+  let n = safeDecode(fileName.split('/').pop() ?? '')
     .replace(/\.(zip|txt)$/i, '')
     .replace(/^_?chat$/i, '');
   n = n

@@ -4,10 +4,12 @@ import { Linking, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CodePill } from '@/components/cards';
-import { Button, ModalHeader, Txt } from '@/components/ui';
+import { Button, EmptyState, ModalHeader, Txt } from '@/components/ui';
 import { shortDate } from '@/lib/format';
 import { headline } from '@/lib/optimizer';
 import { useStore } from '@/lib/store';
+import { confirm } from '@/components/item-actions';
+import { useToast } from '@/components/toast';
 import { t } from '@/lib/strings';
 import { supabase, type Benefit } from '@/lib/supabase';
 import { radius, space, useTheme } from '@/lib/theme';
@@ -16,10 +18,12 @@ export default function BenefitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { clubs, myClubs } = useStore();
+  const toast = useToast();
   const [b, setB] = useState<Benefit | null>(null);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
-    supabase.from('benefits').select('*').eq('id', id).maybeSingle().then(({ data }) => setB(data as Benefit));
+    supabase.from('benefits').select('*').eq('id', id).maybeSingle().then(({ data }) => (data ? setB(data as Benefit) : setMissing(true)));
   }, [id]);
 
   const club = clubs.find((x) => x.slug === b?.club_slug);
@@ -85,13 +89,18 @@ export default function BenefitScreen() {
               kind="danger"
               icon="trash"
               title={t('userBenefit.delete')}
-              onPress={async () => {
-                await supabase.from('benefits').delete().eq('id', b.id);
-                router.back();
-              }}
+              onPress={() =>
+                confirm(t('userBenefit.delete'), '', t('action.delete'), async () => {
+                  const { error } = await supabase.from('benefits').delete().eq('id', b.id);
+                  if (error) toast(t('error.generic.title'), { tone: 'error' });
+                  else router.back();
+                })
+              }
             />
           ) : null}
         </ScrollView>
+      ) : missing ? (
+        <EmptyState emoji="🤷" title={t('error.generic.title')} />
       ) : null}
     </SafeAreaView>
   );

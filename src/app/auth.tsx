@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, haptic, Input, Label, ModalHeader, Txt } from '@/components/ui';
 import { t } from '@/lib/strings';
-import { setPendingHref, takePendingHref } from '@/lib/pending';
+import { peekPendingHref, setPendingHref, takePendingHref } from '@/lib/pending';
 import { supabase } from '@/lib/supabase';
 import { space, useTheme } from '@/lib/theme';
 
@@ -32,10 +32,12 @@ export default function Auth() {
       const creds = { email: email.trim().toLowerCase(), password };
       if (mode === 'signup') {
         // Right after the account is created, ask which cards/clubs they have.
-        setPendingHref('/clubs?onboarding=1');
+        // (An invite or share that brought them here wins — it is replayed instead.)
+        const ours = !peekPendingHref();
+        if (ours) setPendingHref('/clubs?onboarding=1');
         const { error } = await supabase.auth.signUp({ ...creds, options: { data: { display_name: name.trim() } } });
         if (error) {
-          takePendingHref();
+          if (ours) takePendingHref();
           if (/already|registered|exists/i.test(error.message)) {
             setMode('login');
             throw new Error(t('auth.error.exists'));

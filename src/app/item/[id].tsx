@@ -2,7 +2,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CodePill, ExpiryBadge, ItemThumb } from '@/components/cards';
@@ -10,7 +10,7 @@ import { ItemDeals } from '@/components/deals';
 import { fetchPrice } from '@/lib/unfurl';
 import { confirm, shareItem, useItemActions } from '@/components/item-actions';
 import { useToast } from '@/components/toast';
-import { SheetKAV, Button, Icon, Input, Label, ModalHeader, Press, Txt, ltrText } from '@/components/ui';
+import { SheetKAV, Button, EmptyState, Icon, Input, Label, ModalHeader, Press, Txt, haptic, ltrText } from '@/components/ui';
 import { dirOf, itemTitle, itemType, relativeDate, todayIso } from '@/lib/format';
 import { faviconUrl } from '@/lib/links';
 import { useStore } from '@/lib/store';
@@ -47,25 +47,50 @@ export default function ItemScreen() {
   const [showDate, setShowDate] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const unsaved = useRef<Partial<Item>>({});
-  const flushRef = useRef<() => void>(() => {});
+  // What the header shows: a "save" button while there are edits, then a clear "saved" tick.
+  const [saveState, setSaveState] = useState<'idle' | 'dirty' | 'saving' | 'saved'>('idle');
+  const flushRef = useRef<() => Promise<boolean>>(async () => true);
   useEffect(() => {
-    flushRef.current = () => {
+    flushRef.current = async () => {
       clearTimeout(saveTimer.current);
       const patch = unsaved.current;
       unsaved.current = {};
-      if (item && Object.keys(patch).length) store.updateItem(item.id, patch).catch(() => toast(t('error.generic.title'), { tone: 'error' }));
+      if (!item || !Object.keys(patch).length) return true;
+      setSaveState('saving');
+      try {
+        await store.updateItem(item.id, patch);
+        // Typing may have continued while the request was in flight.
+        setSaveState(Object.keys(unsaved.current).length ? 'dirty' : 'saved');
+        return true;
+      } catch {
+        // Keep the edits so the next attempt (or the save button) retries them.
+        unsaved.current = { ...patch, ...unsaved.current };
+        setSaveState('dirty');
+        toast(t('item.saveFailed'), { tone: 'error' });
+        return false;
+      }
     };
   });
 
-  // Auto-save edits (debounced); all fields edited in the window are saved together.
+  // Edits save on their own shortly after typing stops; the header button saves right away.
   const edit = (patch: Partial<Item>) => {
     setDraft((d) => ({ ...d, ...patch }));
     unsaved.current = { ...unsaved.current, ...patch };
+    setSaveState('dirty');
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => flushRef.current(), 600);
+    saveTimer.current = setTimeout(() => flushRef.current(), 1500);
+  };
+  const saveNow = async () => {
+    Keyboard.dismiss();
+    if (await flushRef.current()) haptic.success();
   };
   // Save whatever is pending when the sheet closes.
-  useEffect(() => () => flushRef.current(), []);
+  useEffect(
+    () => () => {
+      flushRef.current();
+    },
+    [],
+  );
 
   // Links saved before prices were read (or read wrong) get their price on first open.
   const priceTried = useRef(false);
@@ -83,6 +108,7 @@ export default function ItemScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <ModalHeader onClose={() => router.back()} />
+        <EmptyState emoji="🫥" title={t('item.gone')} />
       </SafeAreaView>
     );
   }
@@ -102,7 +128,33 @@ export default function ItemScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
-      <ModalHeader onClose={() => router.back()} title={ty === 'coupon' ? t('type.coupon') : ty === 'note' ? t('type.note') : t(`type.${ty}` as StringKey)} />
+      <ModalHeader
+        onClose={() => router.back()}
+        title={ty === 'coupon' ? t('kind.coupon') : ty === 'note' ? t('kind.note') : ty === 'web' ? t('kind.link') : t(`type.${ty}` as StringKey)}
+        right={
+          saveState === 'dirty' ? (
+            <Pressable
+              onPress={saveNow}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('item.saveNow')}
+              style={({ pressed }) => ({ height: 34, paddingHorizontal: 16, borderRadius: 17, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1, marginEnd: 6 })}>
+              <Txt v="callout" color={c.onPrimary} style={{ fontFamily: 'Rubik_600SemiBold' }}>
+                {t('item.saveNow')}
+              </Txt>
+            </Pressable>
+          ) : saveState === 'saving' ? (
+            <ActivityIndicator color={c.primary} style={{ marginEnd: 18 }} />
+          ) : saveState === 'saved' ? (
+            <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginEnd: 8 }}>
+              <Icon name="checkmark" size={13} color={c.success} weight="bold" />
+              <Txt v="footnote" color={c.success} style={{ fontFamily: 'Rubik_600SemiBold' }}>
+                {t('item.savedOk')}
+              </Txt>
+            </View>
+          ) : null
+        }
+      />
       <SheetKAV>
         <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
           {item.kind === 'link' ? (
@@ -181,7 +233,7 @@ export default function ItemScreen() {
 
           {item.kind !== 'coupon' ? (
             <>
-              <Label>{item.kind === 'note' ? t('type.note') : t('item.note')}</Label>
+              {item.kind === 'note' ? null : <Label>{t('item.note')}</Label>}
               <Input
                 value={v.note ?? ''}
                 onChangeText={(note) => edit({ note })}
@@ -210,8 +262,13 @@ export default function ItemScreen() {
                 router.back();
                 router.push({ pathname: '/collection/[id]', params: { id: col.id } });
               }}
-              style={{ marginTop: space.xl, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: cc.tint }}>
-              <Txt v="callout">{t('item.savedIn', { emoji: col.emoji, name: col.name })}</Txt>
+              accessibilityRole="button"
+              accessibilityHint={t('item.openFolder')}
+              style={({ pressed }) => ({ marginTop: space.xl, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.md, backgroundColor: cc.tint, opacity: pressed ? 0.7 : 1 })}>
+              <Txt v="callout" numberOfLines={1} style={{ flex: 1 }}>
+                {t('item.savedIn', { emoji: col.emoji, name: col.name })}
+              </Txt>
+              <Icon name="chevron.forward" size={13} color={c.textSecondary} weight="semibold" />
             </Pressable>
           ) : null}
 

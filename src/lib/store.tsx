@@ -106,11 +106,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const items: Item[] = [];
     for (let from = 0; ; from += 1000) {
       const { data: page, error } = await supabase.from('items').select('*').order('created_at', { ascending: false }).order('id').range(from, from + 999);
-      if (error || !page) break;
+      // A failed page must not be mistaken for "no more items" — that would wipe the cache.
+      if (error || !page) throw error ?? new Error('items fetch failed');
       items.push(...(page as Item[]));
       if (page.length < 1000) break;
     }
     if (cols.error) throw cols.error;
+    if (mems.error) throw mems.error;
     const next: Data = {
       collections: (cols.data ?? []) as Collection[],
       members: (mems.data ?? []) as Member[],
@@ -260,7 +262,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       let grew = true;
       while (grew) {
         grew = false;
-        for (const c of data.collections) if (c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)) (ids.add(c.id), (grew = true));
+        for (const c of data.collections) {
+          if (c.parent_id && ids.has(c.parent_id) && !ids.has(c.id)) {
+            ids.add(c.id);
+            grew = true;
+          }
+        }
       }
       return ids;
     };
@@ -279,7 +286,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       me,
       lastUsedCollection,
       refresh: fetchAll,
-      collectionById: (id) => data.collections.find((c) => c.id === id),
+      collectionById: (id) => byId.get(id),
       collectionForChat: (name) => {
         const n = name.trim();
         return n ? data.collections.find((c) => c.source_chat === n && data.members.some((m) => m.collection_id === c.id && m.user_id === uid && m.role !== 'viewer')) : undefined;
@@ -404,11 +411,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return out;
       },
       async updateItem(id, patch) {
-        const prev = data.items.find((i) => i.id === id);
-        if (prev) upsertLocal({ ...prev, ...patch });
+        // Read the row inside the updater so back-to-back edits never start from a stale copy.
+        let prev: Item | undefined;
+        setData((d) => {
+          prev = d.items.find((i) => i.id === id);
+          return prev ? { ...d, items: d.items.map((i) => (i.id === id ? { ...i, ...patch } : i)).sort(sortItems) } : d;
+        });
         const { error } = await supabase.from('items').update(patch).eq('id', id);
         if (error) {
-          if (prev) upsertLocal(prev);
+          // Roll back only the fields this call changed (and that nothing newer has touched since).
+          const before = prev as Item | undefined;
+          if (before) {
+            setData((d) => ({
+              ...d,
+              items: d.items
+                .map((i) => {
+                  if (i.id !== id) return i;
+                  const back: Record<string, unknown> = { ...i };
+                  for (const k of Object.keys(patch) as (keyof Item)[]) if (i[k] === patch[k]) back[k] = before[k];
+                  return back as unknown as Item;
+                })
+                .sort(sortItems),
+            }));
+          }
           throw error;
         }
       },
@@ -445,8 +470,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       async previewInvite(code) {
         const { data: rows, error } = await supabase.rpc('preview_invite', { p_code: code });
-        if (error || !rows?.length) return null;
-        return rows[0];
+        if (error) throw error;
+        return rows?.[0] ?? null;
       },
       async joinCollection(code) {
         const { data: cid, error } = await supabase.rpc('join_collection', { p_code: code });
@@ -455,7 +480,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return cid as string;
       },
       async updateProfile(displayName) {
-        await supabase.from('profiles').update({ display_name: displayName }).eq('id', uid!);
+        const { error } = await supabase.from('profiles').update({ display_name: displayName }).eq('id', uid!);
+        if (error) throw error;
         await supabase.auth.updateUser({ data: { display_name: displayName } });
         setData((d) => ({
           ...d,

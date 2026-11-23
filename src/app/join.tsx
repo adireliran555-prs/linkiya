@@ -29,7 +29,15 @@ function JoinForm() {
   const lookup = async (v = code) => {
     setError(null);
     setBusy(true);
-    const p = await store.previewInvite(v.trim());
+    let p: Preview = null;
+    try {
+      p = await store.previewInvite(v.trim());
+    } catch {
+      setBusy(false);
+      haptic.error();
+      setError(t('join.network'));
+      return;
+    }
     setBusy(false);
     if (!p) {
       haptic.error();

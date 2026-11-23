@@ -14,10 +14,15 @@ export default function Stores() {
   const params = useLocalSearchParams<{ q?: string }>();
   const [q, setQ] = useState(params.q ?? '');
   const [results, setResults] = useState<Store[]>([]);
+  const [searched, setSearched] = useState<string | null>(null); // the query the results belong to
 
   useEffect(() => {
     let cancelled = false;
-    const h = setTimeout(() => searchStores(q).then((r) => !cancelled && setResults(r)), 250);
+    const h = setTimeout(() => searchStores(q).then((r) => {
+      if (cancelled) return;
+      setResults(r);
+      setSearched(q);
+    }), 250);
     return () => {
       cancelled = true;
       clearTimeout(h);
@@ -36,7 +41,7 @@ export default function Stores() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: space.lg }}
         ListEmptyComponent={
-          q.trim().length >= 2 ? (
+          searched !== q ? null : q.trim().length >= 2 ? (
             <EmptyState emoji="🛍️" title={t('stores.none', { q: q.trim() })}>
               <Button kind="secondary" icon="plus" title={t('userBenefit.addFor', { q: q.trim() })} onPress={() => router.push({ pathname: '/benefit-new', params: { storeName: q.trim() } })} />
             </EmptyState>

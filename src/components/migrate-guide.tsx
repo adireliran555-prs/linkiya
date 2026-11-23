@@ -55,9 +55,9 @@ function Frame({ step }: { step: number }) {
           ) : (
             <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: space.sm }}>
               {[
-                { e: '✉️', l: 'Mail' },
+                { e: '✉️', l: 'דואר' },
                 { e: '🔖', l: t('app.name'), hot: true },
-                { e: '📁', l: 'Files' },
+                { e: '📁', l: 'קבצים' },
               ].map((a) => (
                 <View key={a.l} style={{ alignItems: 'center', gap: 4 }}>
                   <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: a.hot ? c.primary : c.surfaceAlt, alignItems: 'center', justifyContent: 'center', borderWidth: a.hot ? 3 : 0, borderColor: WA }}>
